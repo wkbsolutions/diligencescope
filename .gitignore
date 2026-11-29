@@ -1,0 +1,36 @@
+# Private Claude Code files (CLAUDE.md section 5)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userprefs
+TestResults/
+coverage*/
+*.coverage
+*.trx
+StrykerOutput/
+
+# Playwright
+playwright-report/
+test-results/
+
+# IDEs
+.idea/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+
+# Local settings and secrets
+appsettings.*.local.json
+*.env
+.env*
+!.env.example
+secrets.json
+
+# OS
+.DS_Store
+Thumbs.db

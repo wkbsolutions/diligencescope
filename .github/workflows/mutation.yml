@@ -1,0 +1,58 @@
+name: mutation
+
+# Full mutation runs nightly and on demand; PRs get an incremental run on changed code only.
+on:
+  pull_request:
+  schedule:
+    - cron: "17 7 * * *"   # nightly, ~2-3am US Eastern
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [security, core]
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # needed for incremental (since) runs
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore tools and packages
+        run: |
+          dotnet tool restore
+          dotnet restore --locked-mode
+
+      # Integration tests (used by the security config) start Postgres via Testcontainers.
+      - name: Stryker (incremental, PR)
+        if: github.event_name == 'pull_request'
+        run: dotnet stryker --config-file stryker/${{ matrix.config }}.json --since:origin/${{ github.base_ref }}
+
+      - name: Stryker (full)
+        if: github.event_name != 'pull_request'
+        run: dotnet stryker --config-file stryker/${{ matrix.config }}.json
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report-${{ matrix.config }}
+          path: "**/StrykerOutput/**/reports/*"
+          retention-days: 30

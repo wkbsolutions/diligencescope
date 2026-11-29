@@ -1,0 +1,22 @@
+# CLAUDE.local.md — private, never committed
+
+Copy this file to `CLAUDE.local.md` (same folder) and fill it in. `CLAUDE.local.md` is listed in
+`.gitignore`, and CI fails if it is ever tracked. Claude Code reads it alongside CLAUDE.md.
+
+Nothing in this file may appear in any tracked file, commit message, PR description or code comment
+(CLAUDE.md section 5, "Production and client code").
+
+## Client and employer code to stay away from
+
+Never open, read, search, copy or describe anything in these repositories or folders, and never use
+these names in this repo:
+
+- Organization names: <client or employer name>
+- System or product names: <internal system name>
+- Local paths: <e.g. E:\path\to\client\repo>
+
+## Production resources
+
+Never connect to these without the human's permission for that specific action:
+
+- <e.g. production database host, storage account, Azure subscription>

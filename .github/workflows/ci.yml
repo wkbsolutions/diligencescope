@@ -1,0 +1,97 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      REQUIRE_DOCKER: "1"   # tests fail (never skip) if Docker is unavailable
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so red-flags.sh can diff against the base branch
+
+      # CLAUDE.local.md holds private client names and paths; it must never be committed.
+      - name: Private file check
+        run: |
+          if git ls-files --error-unmatch CLAUDE.local.md >/dev/null 2>&1; then
+            echo "CLAUDE.local.md is tracked. Remove it from the repo and its history before merging."
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # Restore uses committed lock files; NuGet audit + warnings-as-errors fails on vulnerable packages.
+      - name: Restore
+        run: dotnet restore --locked-mode
+
+      - name: Format check
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build
+        run: dotnet build --no-restore -c Release
+
+      # Integration tests use Testcontainers; Docker is available on ubuntu-latest runners.
+      - name: Test
+        run: dotnet test --no-build -c Release --filter "FullyQualifiedName!~E2ETests" --logger trx --results-directory TestResults --collect:"XPlat Code Coverage"
+
+      - name: Red-flag check (PRs only)
+        if: github.event_name == 'pull_request'
+        run: bash scripts/red-flags.sh "origin/${{ github.base_ref }}"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+          retention-days: 14
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-test
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      REQUIRE_DOCKER: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build E2E tests
+        run: dotnet build tests/DiligenceScope.E2ETests -c Release
+
+      - name: Install Playwright browsers
+        run: pwsh tests/DiligenceScope.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Run E2E tests
+        run: dotnet test tests/DiligenceScope.E2ETests --no-build -c Release --logger trx --results-directory E2EResults
+
+      - name: Upload E2E results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: E2EResults
+          retention-days: 14
