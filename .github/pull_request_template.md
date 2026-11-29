@@ -1,8 +1,10 @@
+Closes #
+
 ## What and why
 
-<!-- One concern per PR. Link the approved plan or issue. -->
+<!-- One concern per PR. Put the issue number after "Closes #" above so merging closes it. -->
 
-Plan / issue:
+Plan:
 
 ## Risk tier
 

@@ -12,7 +12,7 @@ Scope for today:
 1. **Solution scaffold** per the layout in CLAUDE.md (Web, Core, Infrastructure, UnitTests, IntegrationTests).
    Keep the existing `Directory.Build.props`, `global.json`, `scripts/` and `.github/` files.
 2. **Central Package Management**: add `Directory.Packages.props` with current stable versions.
-   Add `SonarAnalyzer.CSharp` as a global analyzer (`GlobalPackageReference`). Generate and commit lock files.
+   Add `SonarAnalyzer.CSharp` as a global analyzer (`GlobalPackageReference`). Generate lock files (the human commits them).
 3. Add a `.editorconfig` with sensible C# conventions. Only relax analyzer rules that are clearly noise,
    each with a comment saying why. List every relaxed rule in your summary.
 4. **Postgres + EF Core 10**: `AppDbContext`, Npgsql, first migration. Add a `docker-compose.yml` for local Postgres.

@@ -1,0 +1,37 @@
+name: Bug
+description: Something doesn't work as intended
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repo is public. Never put client names, client systems, real customer data, secrets or
+        security vulnerabilities in an issue. Report a vulnerability privately (Security tab → Report a vulnerability).
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Sign in as …
+        2. Open …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: What happened instead. Paste error text, not screenshots of it.
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Regression test
+      description: The test that should fail before the fix and pass after it.

@@ -73,6 +73,10 @@ docs/
   prompts/                       Session prompts
   release-notes/                 Per-version pairs: vX.Y.md + vX.Y-business.md
   browser-smoke-checklist.md     Manual checks not yet automated
+.github/
+  workflows/                     ci.yml, mutation.yml
+  ISSUE_TEMPLATE/                Feature and bug forms (section 8b)
+  pull_request_template.md
 scripts/
   red-flags.sh
 CLAUDE.md                        This file (public)
@@ -342,6 +346,20 @@ circular tests, which are a common failure of AI-written test suites.
   statement) in a `.md` file or in chat.
 - When reminding the human about uncommitted work, check with a fresh `git status` each time — don't rely on
   memory of what was edited, because commits happen outside this session.
+
+## 8b. Issues — work starts from a GitHub issue
+
+- **Every piece of work has an issue.** When the human gives an issue number, read it first with
+  `gh issue view <n> --comments` and plan against its acceptance criteria. Each acceptance criterion becomes at
+  least one test.
+- If a task has no issue, say so in the plan and suggest a title and acceptance criteria. Don't create the issue
+  yourself.
+- Suggested branch name: `feature/<n>-<short-name>` or `fix/<n>-<short-name>` (the human creates it).
+- The PR description starts with `Closes #<n>` so merging closes the issue and moves its card to Done.
+- **Read-only on GitHub:** never create, edit, comment on, label, assign or close issues, PRs, milestones or
+  projects unless the human asks for that specific action. These are public.
+- Never put client names, client systems, customer data or security vulnerabilities into an issue, PR or
+  commit message.
 
 ## 9. Commands
 
