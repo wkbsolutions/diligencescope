@@ -6,6 +6,9 @@ Paste this into Claude Code from the repo root. Start in **plan mode**.
 
 Read CLAUDE.md fully. We're building Day 1 of DiligenceScope: the foundation. Do not write code yet —
 first give me a plan covering files, packages, data model, security decisions and tests, and wait for my approval.
+Include in the plan a draft of `docs/design-decisions/1-foundation.md` (template and rules: CLAUDE.md section 8c).
+List every human call with options, trade-offs and your recommendation, and stop until I've decided them. Save the
+doc with my decisions recorded as soon as I approve the plan, and keep it current as you work.
 
 Scope for today:
 

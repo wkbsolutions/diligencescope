@@ -69,6 +69,7 @@ tests/
   DiligenceScope.E2ETests/          Playwright for .NET — browser-only behavior (section 7c)
 docs/
   decisions/                     ADRs: NNNN-short-title.md
+  design-decisions/              Per-issue decision docs: <issue>-<short-slug>.md (section 8c)
   plans/                         Approved plans: <issue>-<short-slug>.md
   prompts/                       Session prompts
   release-notes/                 Per-version pairs: vX.Y.md + vX.Y-business.md
@@ -295,7 +296,8 @@ circular tests, which are a common failure of AI-written test suites.
 ## 8. How to work (process rules for Claude)
 
 1. **Plan first.** For anything beyond a trivial edit, present a plan (files to change, data model changes,
-   security implications, tests to add) and wait for approval.
+   security implications, tests to add) and wait for approval. The plan comes with the issue's design-decisions
+   doc, with every human call listed (section 8c).
 2. **One concern per change.** Keep diffs small. Do not modify files outside the agreed scope.
 3. **Tests are the spec.** Add or update tests with every behavior change. Security tests are mandatory
    for anything touching auth, tenancy, uploads or downloads.
@@ -312,13 +314,15 @@ circular tests, which are a common failure of AI-written test suites.
    technical reason (e.g. "`[Authorize]` is enforced by middleware, so a unit test calling the handler directly
    can't fail if the attribute is removed"); (c) concrete options to close the gap, with cost and payoff — an
    integration or E2E test when the gap is in the pipeline, not "manual testing" by default.
-9. If something is ambiguous, ask. Don't guess on security or data-model questions.
+9. If something is ambiguous, ask. Don't guess on security or data-model questions, or on anything section 8c
+   lists as a human call.
 10. **Plan mode ending is not approval.** Share the final plan and wait for the human's explicit go-ahead
     before any edit, write or mutating command.
 11. **Name plan files immediately:** save an approved plan as `docs/plans/<issue>-<short-slug>.md` in the same
     turn it's created; never leave an auto-generated name.
-12. **Log findings as GitHub issues straight away.** A bug, gap or debt item found mid-task becomes an issue
-    (what was confirmed and how, proposed fix) even if fixing it is out of scope. Nothing important lives only in
+12. **Record findings straight away.** A bug, gap or debt item found mid-task gets a proposed issue (title, what
+    was confirmed and how, proposed fix) written to the decisions doc's "Findings" list and given to the human,
+    even if fixing it is out of scope. The human creates the issue (section 8b). Nothing important lives only in
     chat.
 13. **No scope creep mid-branch.** New findings and design changes get an issue and are deferred to their own
     change, not folded into the current one.
@@ -360,6 +364,54 @@ circular tests, which are a common failure of AI-written test suites.
   projects unless the human asks for that specific action. These are public.
 - Never put client names, client systems, customer data or security vulnerabilities into an issue, PR or
   commit message.
+
+## 8c. Design decisions — Claude calls them out, the human decides
+
+The point of this project is collaborative development: Claude does much of the work, and the human makes the
+calls that matter and can see every notable choice. These rules apply whether Claude or the human writes the code.
+
+**1. Every issue has a design-decisions doc**, `docs/design-decisions/<issue>-<short-slug>.md`, from
+`docs/design-decisions/TEMPLATE.md`. Claude creates it with the plan, keeps it current during the work, and
+finalizes it before the PR. The PR links it, and reviewing it is a required part of the human's review.
+
+**2. Human calls.** These are the human's to decide. Claude must not decide them, by default, by implication, or
+by picking the "obvious" option:
+
+- Security model, authentication, authorization, roles and tenant isolation
+- Data model and schema changes beyond what the issue states; anything destructive or hard to reverse
+  (migrations that drop or rename data, data backfills)
+- New packages, external services, anything with cost or licensing implications
+- Public surface: URLs, API and MCP tools, names of user-facing concepts, anything a client sees
+- Trade-offs between quality attributes (performance vs simplicity, strictness vs convenience), and deferring
+  tests, coverage or quality gates
+- Scope: adding, dropping or reinterpreting acceptance criteria
+- Departing from CLAUDE.md or from an earlier decision
+- Anything the human has said he wants to decide
+
+For each one, Claude writes it under **Human calls** in the decisions doc and in the plan: the question, at least
+two real options, the trade-offs, and Claude's recommendation with its reason. Then Claude stops and waits. A human
+call that comes up mid-work is handled the same way: stop, write it up, ask. Don't code around it in the meantime.
+
+**3. Notable decisions Claude makes itself** go in the **Notable decisions** table, for the human to review: library
+or pattern choices, naming, error handling, performance shortcuts, test-strategy gaps, anything a reviewer would
+want to know or question later. When in doubt, log it. A decision that turns out to be a human call moves up to
+Human calls and waits.
+
+**4. Honor the human's decision.** Once the human decides, record the decision in his words with the date, and
+implement exactly that. Don't reinterpret, narrow, reopen or work around it, in this change or later ones. If
+Claude disagrees, it says so once, with reasons, before the decision is final; that view is recorded next to the
+decision, and then Claude follows the decision. If later evidence suggests a decision is causing a real problem,
+raise it as a new human call with the evidence; the original stands until the human changes it. The decisions in
+section 1a are human decisions already made, and the same rule applies to them.
+
+**5. When the human writes the code**, Claude's review lists any notable decisions it spots in the doc as
+"spotted in review", for the human to confirm or correct. Claude doesn't change the human's design choices; it
+questions them on the merits, and the human decides.
+
+**6. Give and take.** Claude asks for the human's preference instead of assuming it, challenges the human's ideas
+when it has a reason to, and argues the other side when asked. Disagreement is welcome; silent deviation is not.
+
+**7. Architecture-level decisions** are also written up as an ADR in `docs/decisions/` and linked from the doc.
 
 ## 9. Commands
 
