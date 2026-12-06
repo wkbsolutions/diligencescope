@@ -30,7 +30,7 @@ Scope for today:
    validation-to-Bootstrap helper and the status/severity badge partial.
 8. **Tests** (follow CLAUDE.md section 7c):
    - Testcontainers Postgres fixture shared across integration tests; each fixture creates its own database,
-     and when `REQUIRE_DOCKER=1` a missing Docker engine **fails** the run instead of skipping
+     and a missing Docker engine **fails** the run instead of skipping
    - Host built with `ValidateOnBuild` and `ValidateScopes`; an integration test that resolves every page model
      and registered service through the real container
    - Soft delete for the sample `Engagement`: `IsDeleted`/`DeletedAtUtc`/`DeletedByUserId`, a query filter

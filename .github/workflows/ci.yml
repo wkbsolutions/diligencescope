@@ -19,7 +19,6 @@ jobs:
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      REQUIRE_DOCKER: "1"   # tests fail (never skip) if Docker is unavailable
 
     steps:
       - uses: actions/checkout@v4
@@ -71,7 +70,6 @@ jobs:
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      REQUIRE_DOCKER: "1"
     steps:
       - uses: actions/checkout@v4
 

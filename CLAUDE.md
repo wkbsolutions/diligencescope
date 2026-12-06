@@ -24,11 +24,15 @@ owner, recommendation) and export a **Report**. Every sensitive action is writte
   (plans, reviews, CI gates, ADRs) are what's on display. It is not a copy of any client system.
 - **Database:** PostgreSQL (pgvector available later for embeddings).
 - **Source, issues, CI:** GitHub — repo `wkbsolutions/diligencescope`, GitHub Issues + Projects for tracking,
-  GitHub Actions for CI/CD. Reference the issue in every PR (`Fixes #N`).
+  GitHub Actions for CI/CD. Reference the issue in every PR (`Closes #N`, section 8b).
 - **License:** MIT (`LICENSE`), copyright WKB Solutions LLC.
 - **Public URL:** diligencescope.wkbsolutions.com (subdomain of the company site; the .com is owned by someone else).
 - **Hosting:** Azure (App Service on Linux or container), deployed from GitHub Actions via OIDC federated
-  credentials (no stored Azure secrets), staging slot then swap. Not built yet.
+  credentials (no stored Azure secrets), staging slot then swap. Not built yet. **Azure Container Apps** is a
+  candidate to evaluate after launch, not part of v1 (human decision, 2026-12-01); don't design for it or raise
+  it before then. **Edge protection** (Cloudflare or Azure Front Door in front of the app: WAF, bot checks on
+  registration, rate limiting, origin locked to the edge) is a human call made with the deployment work, not
+  before (human decision, 2026-12-04). The company site on GitHub Pages stays as it is.
 - **Local production-style testing:** IIS on Windows with the .NET 10 Hosting Bundle. So the app must:
   persist Data Protection keys to a configurable folder, read all secrets from environment variables,
   keep uploads outside the publish folder, and avoid hard-coded path separators or case-sensitive path assumptions.
@@ -39,7 +43,8 @@ owner, recommendation) and export a **Report**. Every sensitive action is writte
   deleted. Any new entity gets one of these two patterns chosen explicitly in its plan — never left to chance.
 - **Browser tests:** a small Playwright end-to-end project is part of v1 (section 7c).
 - **Roadmap after v1:** 1.1 MCP server with personal access tokens, 1.2 OAuth 2.1 for MCP, 1.3 MCP client
-  for GitHub evidence. Full spec in `docs/specs/mcp.md`; rules in section 6a. Don't start a version until
+  for GitHub evidence; post-launch, evaluate Azure Container Apps hosting. Full spec in `docs/specs/mcp.md`;
+  rules in section 6a. Don't start a version until
   the previous one is merged.
 
 ## 2. Stack
@@ -280,8 +285,8 @@ circular tests, which are a common failure of AI-written test suites.
 - **Where tests live:** pure domain logic → `UnitTests`; anything needing the database, DI container, middleware,
   auth or HTTP pipeline → `IntegrationTests`; anything only a real browser can show (htmx swaps, modals, toasts,
   theme toggle, downloads, JS behavior) → `E2ETests` (Playwright for .NET, running the app on a real Kestrel port).
-- **Missing infrastructure fails, never skips.** If Docker isn't available, integration and E2E tests fail with a
-  clear message when `REQUIRE_DOCKER=1` (always set in CI). A green run with skipped tests proves nothing — read
+- **Missing infrastructure fails, never skips.** If Docker isn't available, integration and E2E tests always fail
+  with a clear message, locally and in CI. A green run with skipped tests proves nothing — read
   the skip count, not just the pass count.
 - **Test databases are isolated.** Each Testcontainers fixture creates its own database; test projects never
   share one, so parallel runs can't wipe each other's schema.
