@@ -1,7 +1,7 @@
 # Plan — #1 Day 1: foundation
 
-> **DRAFT — not approved.** All human calls in `docs/design-decisions/1-foundation.md` are decided (2026-11-30).
-> No code is written until the human approves this plan.
+> **Approved** (human, 2026-12-06: "the plan and decisions are approved"). All human calls in
+> `docs/design-decisions/1-foundation.md` were decided on 2026-11-30.
 
 Issue: #1 · Decisions doc: `docs/design-decisions/1-foundation.md` · Branch: `feature/1-day-1-foundation`
 
@@ -102,7 +102,7 @@ by indexed (OrgId)/(UserId); tenant resolution = 1 indexed query per request (H6
 with default complexity, TOTP via the default authenticator token provider, recovery codes. Fallback policy =
 authenticated user; anonymous pages listed once in `Program.cs` (each line `// REVIEWED:` for red-flags).
 Per H9: rate limiting (N16), security headers + CSP and HSTS (N17), Data Protection key folder (N18).
-Tenant isolation design in full: `docs/decisions/0002-tenant-isolation.md` (Proposed).
+Tenant isolation design in full: `docs/decisions/0002-tenant-isolation.md` (Accepted).
 
 ## UI shell
 
@@ -143,7 +143,7 @@ generated code, `Program.cs`, logging. Run the security config and report the sc
 
 ## Order of work
 
-1. Record the human's decisions in the decisions doc; mark this plan approved.
+1. ✅ Record the human's decisions in the decisions doc; mark this plan approved (done 2026-12-06).
 2. Scaffold, CPM, `.editorconfig`, tool manifest; build green (no Docker needed).
 3. Core + Infrastructure (entities, AppDbContext, tenancy, migration), unit tests.
 4. Web: Identity pages, layout, UI helpers, security middleware.

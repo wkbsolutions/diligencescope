@@ -1,6 +1,6 @@
 # ADR 0002 — Tenant isolation: shared tables, EF Core query filters and SaveChanges enforcement
 
-- **Status:** Proposed (2026-11-30) — becomes Accepted when the human approves the plan for #1
+- **Status:** Accepted (human, 2026-12-06) — proposed 2026-11-30, accepted with the plan for #1
 - **Issue:** #1 · **Decisions doc:** `docs/design-decisions/1-foundation.md` (H5, H6, H7, N5–N7, N19–N21)
 - **Rules this implements:** CLAUDE.md §5 "Tenant isolation"
 

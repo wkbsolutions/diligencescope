@@ -1,6 +1,6 @@
 # Design decisions — #1 Day 1: foundation
 
-> **DRAFT — all human calls decided (2026-11-30); plan awaiting approval.**
+> **All human calls decided (2026-11-30). Plan approved (human, 2026-12-06: "the plan and decisions are approved").**
 
 Plan: `docs/plans/1-foundation.md` · PR: #<pr> · Code written by: Claude
 
@@ -357,4 +357,4 @@ Proposed issues; the human creates them.
 ## Promoted to ADR
 
 - ADR 0001 — record architecture decisions (to be written)
-- [ADR 0002 — Tenant isolation](../decisions/0002-tenant-isolation.md) (Proposed)
+- [ADR 0002 — Tenant isolation](../decisions/0002-tenant-isolation.md) (Accepted 2026-12-06)
