@@ -7,8 +7,9 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace DiligenceScope.Web.Pages.Account.Manage;
 
 /// <summary>
-/// Replaces the authenticator key and turns two-factor off until the new key is verified. Changing the security stamp
-/// also ends "Remember this browser" on every browser (decision H13 B) and signs out other browsers within 5 minutes.
+/// Replaces the authenticator key and turns two-factor off until the new key is verified. This browser forgets "Remember
+/// this browser" at once; the changed security stamp ends it on every other browser, and signs other browsers out, at
+/// their next stamp check: within 5 minutes (decision H13 B, H14 C; tested in SessionLifetimeTests).
 /// </summary>
 public sealed class ResetAuthenticatorModel(
     UserManager<ApplicationUser> users,

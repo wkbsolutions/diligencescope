@@ -2,12 +2,13 @@ namespace DiligenceScope.Web.Security;
 
 /// <summary>
 /// Security headers on every response, including error pages and static files (decision N17, CLAUDE.md section 5).
-/// No 'unsafe-inline' anywhere: no inline script or style is allowed in the app.
+/// No 'unsafe-inline' anywhere: no inline script or style is allowed in the app. <c>data:</c> images are allowed for Bootstrap's
+/// built-in icons (checkbox tick, close button, form icons; decision H17 A); they can't run script.
 /// </summary>
 public static class SecurityHeaders
 {
     public const string ContentSecurityPolicy =
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; " +
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
         "connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'";
 
     public static readonly IReadOnlyDictionary<string, string> Values = new Dictionary<string, string>

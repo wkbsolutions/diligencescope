@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using DiligenceScope.Core.Organizations;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Infrastructure.Persistence;
@@ -66,5 +67,7 @@ public sealed class OrganizationOnboarding
 /// <param name="User">The new user, or null if creation failed.</param>
 public sealed record OnboardingResult(IdentityResult IdentityResult, ApplicationUser? User)
 {
-    public bool Succeeded => IdentityResult.Succeeded && User is not null;
+    // The user is returned only when Identity created it, so "has a user" and "succeeded" are the same thing.
+    [MemberNotNullWhen(true, nameof(User))]
+    public bool Succeeded => User is not null;
 }

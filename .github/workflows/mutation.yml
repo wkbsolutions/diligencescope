@@ -41,13 +41,17 @@ jobs:
           dotnet restore --locked-mode
 
       # Integration tests (used by the security config) start Postgres via Testcontainers.
+      # The configs run in project mode with paths relative to stryker/: from the repo root Stryker finds the
+      # solution file and switches to solution mode, which doesn't allow listing test projects (decision N56).
       - name: Stryker (incremental, PR)
         if: github.event_name == 'pull_request'
-        run: dotnet stryker --config-file stryker/${{ matrix.config }}.json --since:origin/${{ github.base_ref }}
+        working-directory: stryker
+        run: dotnet stryker --config-file ${{ matrix.config }}.json --since:origin/${{ github.base_ref }}
 
       - name: Stryker (full)
         if: github.event_name != 'pull_request'
-        run: dotnet stryker --config-file stryker/${{ matrix.config }}.json
+        working-directory: stryker
+        run: dotnet stryker --config-file ${{ matrix.config }}.json
 
       - name: Upload mutation report
         if: always()

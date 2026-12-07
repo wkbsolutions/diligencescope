@@ -53,7 +53,7 @@ public sealed class RegisterModel(OrganizationOnboarding onboarding, AccountEmai
 
         if (result.Succeeded)
         {
-            await emails.SendConfirmationAsync(result.User!, cancellationToken);
+            await emails.SendConfirmationAsync(result.User, cancellationToken);
             return RedirectToPage("./RegisterConfirmation");
         }
 

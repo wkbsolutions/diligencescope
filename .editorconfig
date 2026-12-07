@@ -109,3 +109,13 @@ dotnet_naming_style.suffix_async.required_suffix = Async
 # code we don't write and shouldn't hand-edit. Treat the folder as generated code; it's also excluded from Stryker.
 [src/DiligenceScope.Infrastructure/Persistence/Migrations/*.cs]
 generated_code = true
+
+# The test helper that computes authenticator codes the way a phone app does. RFC 6238 defines those codes with
+# HMAC-SHA1, so CA5350 (weak algorithm) is a false alarm here, and only here; it stays an error everywhere else.
+[tests/DiligenceScope.IntegrationTests/Support/Totp.cs]
+dotnet_diagnostic.CA5350.severity = none
+
+# Test methods are named for the behavior they check ("OrgBCannotListOrgAsEngagements") and are only ever called by
+# xUnit, so the "async methods end in Async" naming rule adds noise there. It still applies to all product code.
+[tests/**.cs]
+dotnet_naming_rule.async_methods_end_with_async.severity = none

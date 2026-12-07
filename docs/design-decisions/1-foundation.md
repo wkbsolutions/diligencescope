@@ -1,7 +1,7 @@
 # Design decisions — #1 Day 1: foundation
 
 > **H1–H9 decided (2026-11-30). Plan approved (human, 2026-12-06: "the plan and decisions are approved").
-> H10 and H11 raised in step 3 and decided (2026-12-06). H12–H14 raised in step 4 and decided (2026-12-07). H15 raised and decided 2026-12-07.**
+> H10 and H11 raised in step 3 and decided (2026-12-06). H12–H14 raised in step 4 and decided (2026-12-07). H15 raised and decided 2026-12-07. H16 and H17 raised in step 5 and decided (2026-12-07).**
 
 Plan: `docs/plans/1-foundation.md` · PR: #<pr> · Code written by: Claude
 
@@ -271,6 +271,10 @@ UI template offers "Remember this machine", 14 days).
   resetting the authenticator. To be revisited in a later phase (Finding F9).
 - **Claude's view, if different:** Preferred A: with B, the password plus access to a remembered browser skips MFA
   for 14 days, in a workspace that holds clients' documents.
+- *Note added in step 5 (2026-12-07), no change to the decision:* "cleared by resetting the authenticator" happens at
+  each remembered browser's next security-stamp check, so within 5 minutes (H14 C), not at the moment of the reset.
+  The browser that does the reset forgets itself at once. Found by an integration test; the code comment that said
+  otherwise was corrected.
 
 ### H14. How long a sign-in lasts (raised in step 4, 2026-12-07)
 
@@ -312,6 +316,50 @@ were both released on 2026-11-17, so the 3.x line still gets releases. The adapt
   unobtrusive adapter and `validation.js` removed; the server validates, the browser checks `required` / `minlength` /
   `maxlength` / `type="email"` written by the shared tag helper, and about 15 lines in `site.js` show those checks
   inline in Bootstrap style and check that confirm-password fields match before submitting. Supersedes N10.
+- **Claude's view, if different:** Same as the decision.
+
+### H16. Should wrong recovery codes count towards lockout? (raised in step 5, 2026-12-07)
+
+An integration test found that Identity's recovery-code sign-in doesn't record failures: five wrong recovery codes in a
+row don't lock the account, while five wrong passwords or authenticator codes do (N15). Someone who already has the
+password can keep guessing recovery codes, limited only by the per-IP rate limit (10 sign-in POSTs a minute, N16).
+Each code is 10 random characters, so guessing one is impractical, but the rate limit is per IP, not per account.
+
+- **Option A:** Leave it as Identity does it.
+- **Option B:** Count each wrong recovery code as a failed attempt (`UserManager.AccessFailedAsync` in the
+  recovery-code page), so it shares the 5-attempt lockout with passwords and authenticator codes.
+- **Trade-offs:** A needs no code and the codes are long. B makes every second-factor path behave the same, which is
+  easier to explain and to test, for a few lines and one test change; a user who mistypes a recovery code five times
+  waits 15 minutes, as with a wrong authenticator code.
+- **Claude's recommendation:** B.
+- **Decision (human, 2026-12-07):** "as recommended" — Option B: a wrong recovery code counts as a failed attempt and
+  shares the 5-attempt, 15-minute lockout with passwords and authenticator codes. Closes finding F11.
+- *Note on applying it (2026-12-07):* the new test showed that Identity's recovery-code sign-in doesn't check lockout
+  either: a locked account could still sign in with a valid recovery code (for example after five wrong authenticator
+  codes). "Shares the lockout" includes refusing it, so the page checks lockout before trying the code. Tests:
+  `FiveWrongRecoveryCodesLockTheAccount`, `AnAccountLockedByWrongAuthenticatorCodesCantUseARecoveryCode`; removing
+  either the count or the check fails them.
+- **Claude's view, if different:** Same as the decision.
+
+### H17. The CSP blocks Bootstrap's built-in icons (raised in step 5, 2026-12-07)
+
+The first E2E run found that Bootstrap draws 25 small icons as inline `data:` SVG images, and the CSP (`img-src 'self'`,
+N17; H8b mentions keeping it) blocks them all. In the app today that means: no tick in a checked checkbox ("Remember
+me", "Remember this browser"), no ✕ on dismissible alerts and toasts, no icon on the narrow-screen menu button, and no
+icon on invalid fields. Selects, switches, accordions and carousels will hit it too. Each blocked image is a console
+error, which the E2E test treats as a failure.
+
+- **Option A:** Allow `data:` images only: `img-src 'self' data:`. Everything else in the CSP stays.
+- **Option B:** Keep `img-src 'self'`; copy Bootstrap's SVGs into `wwwroot/img` and override the CSS variables and
+  rules that use them in `site.css`.
+- **Option C:** Keep the CSP and hide those icons (`background-image: none`).
+- **Trade-offs:** A is one word, and it's the usual setting for Bootstrap. A `data:` image can't run script, so the
+  risk it adds is small (a tracking pixel or an inline image someone manages to inject, not code). B keeps the
+  strictest policy, but means about 25 files and overrides to keep in step with every Bootstrap update, which is easy
+  to miss. C loses visible state (a checked checkbox looks unchecked): an accessibility and usability problem.
+- **Claude's recommendation:** A. The QR code (H8b) still uses a URL, not `data:`.
+- **Decision (human, 2026-12-07):** "as recommended" — Option A: `img-src 'self' data:`; the rest of the CSP is
+  unchanged.
 - **Claude's view, if different:** Same as the decision.
 
 Note: H10 and H11 are tenant-isolation questions, so they should have been raised before the code was written (§8c).
@@ -367,6 +415,13 @@ the other options is a small change.
 | N43 | One global rate limiter keyed on the routed page and client IP; the three sign-in steps share one count | Claude | case or trailing-slash variants of a URL can't get around it; one place to read | `[EnableRateLimiting]` per page (applies to GET as well) | ☐ |
 | N44 | H14 C built as: 8 h sliding session cookie; "Remember me" = absolute 7 days, checked on every request; sign-in refreshed after every security-stamp change | Claude | the decision's wording; the refresh stops the 5-minute stamp check from signing out the user who made the change | a 7-day sliding cookie (never ends for a daily user) | ☐ |
 | N45 | Front-end libraries vendored from the npm registry, SHA-512 checked (jQuery removed by H15 B) | Claude | supply-chain check for files outside NuGet audit | copy without checking | ☐ |
+| N54 | Test support (container, database, app factory, email capture, browser helper) lives in the integration project; the E2E project links the files it needs | Claude | one copy; E2E needs the same app setup | a shared test-support project | ☐ |
+| N55 | Integration tests: a database per test class, the real app over HTTPS, a fake clock, captured emails, rate limits raised except in the rate-limit test | Claude | §7c isolation; Secure cookies (N42); expiry tests without waiting | a database per test (slower) | ☐ |
+| N56 | Stryker runs in project mode from `stryker/` with the Microsoft Testing Platform runner (preview); `mutation.yml` runs from that folder | Claude | the VSTest runner can't reach xUnit v3 tests (0% score); solution mode refuses a test-project list | solution mode; xUnit v2 | ☐ |
+| N57 | Two test-only `.editorconfig` relaxations: CA5350 for `Totp.cs` (RFC 6238 is HMAC-SHA1), and the async-suffix naming rule under `tests/` | Claude | both are false alarms there; both stay on for product code | rename every async test; HMAC-SHA256 (wrong codes) | ☐ |
+| N58 | The E2E server runs HTTPS with a self-signed certificate made in memory for the run; Playwright accepts it | Claude | Secure cookies and antiforgery need HTTPS; no dev certificate on CI | trust a dev certificate on every machine | ☐ |
+| N59 | The test app factory turns on static web assets (as Development does) | Claude | real browsers ask for compressed files, which the build keeps outside `wwwroot`; without it they got empty files | run tests as Development | ☐ |
+| N60 | `OnboardingResult.Succeeded` is now `User is not null` (with `MemberNotNullWhen`) | Claude | the old `&&` was redundant (Stryker's equivalent mutant); also removes a `!` in Register | mark the mutant as equivalent | ☐ |
 | N53 | H15 B built as: the validation tag helper writes `required` / `minlength` / `maxlength` (and `data-match` for `[Compare]`) from DataAnnotations; MVC's `data-val-*` output is switched off; `site.js` shows the browser's messages inline and links them with `aria-describedby` | Claude | one source of rules for server and browser; accessible messages | a separate script per page | ☐ |
 | N46 | htmx configured with no `eval`, no script tags, no indicator styles, same-origin requests only | Claude | each of these would need a weaker CSP or allow script from swapped HTML | htmx defaults | ☐ |
 | N47 | Sign-out is POST only; a GET to `/Account/Logout` shows a "Sign out" button | Claude | a link or image elsewhere can't sign a user out | sign out on GET | ☐ |
@@ -467,7 +522,7 @@ limiter fires (the limits are lowered through configuration in that test).
 
 **N17 — CSP and security headers.** Added by a small middleware (no package) to every response:
 
-- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self';
+- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self';
   connect-src 'self'; form-action 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'`
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`
   (for old browsers), `Cross-Origin-Opener-Policy: same-origin`,
@@ -643,6 +698,56 @@ membership check and this primary-key lookup. No query depends on tenant size.
 - a recovery code signs in;
 - the sign-in rate limit returns 429.
 
+**N56 — Stryker setup.** Three problems, found while getting the first run to work:
+1. From the repo root Stryker finds `DiligenceScope.slnx`, switches to solution mode, and then refuses a list of test
+   projects. The configs run from `stryker/` (paths relative to it), and `mutation.yml` sets `working-directory`.
+2. With the default VSTest runner every mutant "survived" (0%) and coverage capture failed: xUnit v3 runs each test
+   project as its own executable, outside the process Stryker instruments. The configs set `"test-runner": "mtp"`
+   (Microsoft Testing Platform runner, marked preview by Stryker), which runs those executables directly. The results
+   were checked against hand-made mutations (below).
+3. On this Windows machine Stryker's project analysis picks Visual Studio 2022's MSBuild 17.14, which can't load the
+   .NET 10 SDK (it needs MSBuild 18). Locally it runs with
+   `--msbuild-path "C:\Program Files\dotnet\sdk\10.0.404\MSBuild.dll"`. CI runners have no Visual Studio, so
+   `mutation.yml` doesn't need it. **Proposed CLAUDE.md §9 change (the human's to make):**
+   `cd stryker && dotnet stryker --config-file security.json` (or `core.json`), plus the `--msbuild-path` note for
+   Windows machines with Visual Studio 2022.
+
+**N58 — HTTPS in E2E.** The E2E fixture makes a self-signed certificate for `localhost` / `127.0.0.1` in memory, valid
+for a day, and Kestrel listens on a random port with it. Playwright's test browser context accepts it
+(`IgnoreHTTPSErrors`, test-only). Without HTTPS the antiforgery system refuses every form (its cookie is Secure-only,
+N42), which is how the first run failed.
+
+**Step 5 verification (2026-12-07).**
+- 68 unit tests, 70 integration tests (real Postgres 18 in Testcontainers), 0 skipped; 3 of 3 E2E tests pass (after
+  H16 B and H17 A; before H17 the CSP test failed on purpose).
+- Deliberate bugs, each applied alone and rebuilt, each caught by the expected test: the H10 D filter removed from
+  Login; the fallback policy removed (caught only after adding `EveryOtherPageSendsAnonymousUsersToSignIn`: the home
+  page's own `Challenge()` had hidden it); remember-me 8 days instead of 7; idle 9 hours instead of 8; stamp check 30
+  minutes instead of 5; the membership check always passing; one security header removed and the CSP weakened (caught
+  only after the header test stopped reading the expected values from the app's own class, which made it circular);
+  the public URL ignored; a sign-in page moved to another rate-limit policy; `AccountEmails` not registered; the
+  duplicate-email case shown on the page; Identity's reset message shown; the test's connection-string override
+  removed (CLAUDE.md §7c); static web assets off in the test app.
+- "Missing Docker fails, never skips" holds by construction (an assembly fixture that throws fails every test; there
+  is no `Skip`), but it was not shown by stopping Docker: Testcontainers ignores an unreachable `DOCKER_HOST` and falls
+  back to Docker Desktop's context. Stopping Docker Desktop would also stop the local database, so it is left as a
+  manual check (smoke checklist, step 6).
+- A bug-planting script restored files with their old timestamps, so later incremental builds could have kept a
+  planted bug. Found when a result didn't make sense; the final verification used `--no-incremental`.
+- Stryker, core: **85.00%** (thresholds 80/65/60). 3 survivors, all exception-message text in `Guard.cs`.
+- Stryker, security: first run 87.18%; after the tests below, **91.38%** (thresholds 90/80/75). Survivors left:
+  - 6 exception-message texts in `TenantContext` and `AppDbContext`, plus 1 such text never reached (the "soft delete
+    needs a user" branch, which no real request can reach);
+  - `TenantResolutionMiddleware` line 35 (`||` to `&&` on the claim check): equivalent in practice, because the
+    membership query refuses the same cookies;
+  - two mutants in the Organization query filter. They are caught when applied as real code changes (checked by hand)
+    but survive under Stryker because EF Core builds a model, filters included, once per process (finding F12).
+- Tests added because of the first security run: a member removed from an organization that still has other members
+  loses access (the membership check could have matched any member of the org); the refusal redirect has no page body
+  (the page could have run behind it); a member of two organizations sees both but not the other's members; signing
+  in picks the oldest membership; the synchronous `SaveChanges` is checked; an organization can't be added with the
+  tenant's own id outside bootstrapping.
+
 ## Changes to earlier decisions
 
 - **2026-11-30, human:** `REQUIRE_DOCKER` removed ("get rid of it"), following H2. CLAUDE.md §7c now says a missing
@@ -683,6 +788,13 @@ Proposed issues; created 2026-12-07 at the human's request (#2–#8).
   database or a backup can produce valid codes for every user. Proposed issue: protect the token values with Data
   Protection in a custom user store (or hash the recovery codes), with a migration for existing rows and tests that
   the stored value isn't the plain key. Not created yet.
+- **F11. Wrong recovery codes don't count towards lockout** — confirmed in step 5 by
+  `WrongRecoveryCodesDoNotCountTowardsLockout`. **Closed 2026-12-07** by H16 B (fixed in this issue).
+- **F12. Stryker can't judge mutants in EF Core model configuration** — the model (query filters included) is built
+  once per process, so Stryker's in-process switching can't turn a filter mutant on. Two Organization-filter mutants
+  show as survivors although the tests catch them as real code changes (checked by hand, step 5). Proposed issue:
+  document it next to the configs, and either exclude `OnModelCreating` from mutation with a reviewed Stryker comment
+  or keep a hand-run "filter mutation" check in the PR checklist. Not created yet.
 
 ## Promoted to ADR
 

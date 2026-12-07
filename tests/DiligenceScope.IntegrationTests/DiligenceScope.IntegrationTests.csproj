@@ -3,6 +3,11 @@
   <!-- Shared test settings and packages: tests/Directory.Build.props -->
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DiligenceScope.Infrastructure\DiligenceScope.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\DiligenceScope.Web\DiligenceScope.Web.csproj" />
   </ItemGroup>

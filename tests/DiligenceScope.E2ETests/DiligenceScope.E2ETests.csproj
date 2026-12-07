@@ -3,7 +3,25 @@
   <!-- Shared test settings and packages: tests/Directory.Build.props -->
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DiligenceScope.Infrastructure\DiligenceScope.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\DiligenceScope.Web\DiligenceScope.Web.csproj" />
+  </ItemGroup>
+
+  <!-- The same Postgres container, test database, app factory and email capture as the integration tests, linked
+       rather than copied (decision N54). -->
+  <ItemGroup>
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\PostgresContainer.cs" Link="Support\PostgresContainer.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\TestDatabase.cs" Link="Support\TestDatabase.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\TestClock.cs" Link="Support\TestClock.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\CapturingEmailSender.cs" Link="Support\CapturingEmailSender.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\AppFactory.cs" Link="Support\AppFactory.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\Browser.cs" Link="Support\Browser.cs" />
   </ItemGroup>
 
 </Project>
