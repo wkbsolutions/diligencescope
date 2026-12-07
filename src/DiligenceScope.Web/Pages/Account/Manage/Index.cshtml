@@ -1,0 +1,10 @@
+@page
+@{
+    ViewData["Title"] = "Profile";
+}
+
+<dl class="row mb-0">
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">@User.Identity?.Name</dd>
+</dl>
+<p class="small text-body-secondary mt-3 mb-0">Changing your email address isn't available yet.</p>

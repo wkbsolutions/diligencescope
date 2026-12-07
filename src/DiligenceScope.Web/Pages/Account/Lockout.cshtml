@@ -1,0 +1,12 @@
+@page
+@{
+    ViewData["Title"] = "Account locked";
+}
+
+<div class="alert alert-warning d-flex align-items-start mb-4" role="alert">
+    <i class="bi bi-lock me-2" aria-hidden="true"></i>
+    <div>There were too many failed attempts, so this account is locked for 15 minutes.</div>
+</div>
+<p class="mb-0">
+    Try again later, or <a asp-page="./ForgotPassword">reset your password</a>.
+</p>

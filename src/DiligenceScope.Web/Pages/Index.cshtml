@@ -1,10 +1,25 @@
 ﻿@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Home page";
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<h1 class="h3 mb-4">Welcome</h1>
+
+@if (!Model.TwoFactorEnabled)
+{
+    <div class="alert alert-warning d-flex align-items-start" role="alert">
+        <i class="bi bi-shield-exclamation me-2" aria-hidden="true"></i>
+        <div>
+            Two-factor authentication is off for your account.
+            <a asp-page="/Account/Manage/EnableAuthenticator" class="alert-link">Set up an authenticator app</a>.
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-folder2-open display-5 text-body-secondary" aria-hidden="true"></i>
+        <p class="mt-3 mb-0">Engagements will appear here once they're available.</p>
+    </div>
 </div>

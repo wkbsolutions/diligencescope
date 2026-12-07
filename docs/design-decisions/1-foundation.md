@@ -1,7 +1,7 @@
 # Design decisions — #1 Day 1: foundation
 
 > **H1–H9 decided (2026-11-30). Plan approved (human, 2026-12-06: "the plan and decisions are approved").
-> H10 and H11 raised in step 3 and decided (2026-12-06).**
+> H10 and H11 raised in step 3 and decided (2026-12-06). H12–H14 raised in step 4 and decided (2026-12-07). H15 raised and decided 2026-12-07.**
 
 Plan: `docs/plans/1-foundation.md` · PR: #<pr> · Code written by: Claude
 
@@ -234,6 +234,86 @@ anonymous) and URLs that match no endpoint. Those requests run with **no tenant*
   and fingerprinted static files are cached by the browser, so most of those requests happen on the first page load.
   If it ever shows up in profiling, it's a new human call.
 
+### H12. Register with an email that already has an account (raised in step 4, 2026-12-07)
+
+Identity rejects a duplicate email with "Email '…' is already taken". Shown on the Register page, that tells anyone
+whether an address has an account here (account enumeration). Forgot-password and resend-confirmation already avoid
+this: they always show the same "if an account exists, we've sent an email" page.
+
+- **Option A:** Show Identity's message, as the Identity UI template does. Simple and clear for a real user who forgot
+  they registered; reveals which addresses have accounts.
+- **Option B:** Treat it like a new registration on screen: the same "check your email" page, and nothing is created.
+  The existing account's address gets an email instead: "Someone tried to create an account with this address. If it
+  was you, sign in or reset your password." Same rate limit as Register (N16).
+- **Trade-offs:** A leaks account existence to anyone who tries an address; with a public sign-up page and client
+  advisors as users, that list has some value to a phisher. B leaks nothing on screen, costs one more email template,
+  and a real user who forgot is told by email, not on screen. Neither option stops the timing difference (creating a
+  user takes longer than not), which is small next to the rate limit.
+- **Claude's recommendation:** B.
+- **Decision (human, 2026-12-07):** "h12 b" — Option B: a duplicate-email registration shows the same "check your
+  email" page and creates nothing; the existing account's address gets a "someone tried to register" email.
+- **Claude's view, if different:** Same as the decision.
+
+### H13. "Remember this browser" on the two-factor step (raised in step 4, 2026-12-07)
+
+Identity can set a cookie after a successful 2FA code so that browser skips the code on later sign-ins (the Identity
+UI template offers "Remember this machine", 14 days).
+
+- **Option A:** Don't offer it: every sign-in asks for the authenticator code (or a recovery code).
+- **Option B:** Offer it as an unticked checkbox; the cookie lasts 14 days and is cleared by "Forget this browser" on
+  the two-factor page and by resetting the authenticator.
+- **Trade-offs:** A is the stricter choice for a workspace that holds clients' due-diligence documents, at the cost of
+  a code on every sign-in (less often if H14 keeps people signed in). B is more convenient; a stolen password plus
+  access to that browser skips MFA for two weeks.
+- **Claude's recommendation:** A.
+- **Decision (human, 2026-12-07):** "h13 b but let's revisit in a future phase - i want to see how it works for now"
+  — Option B: an unticked "Remember this browser" checkbox, 14 days, cleared by "Forget this browser" and by
+  resetting the authenticator. To be revisited in a later phase (Finding F9).
+- **Claude's view, if different:** Preferred A: with B, the password plus access to a remembered browser skips MFA
+  for 14 days, in a workspace that holds clients' documents.
+
+### H14. How long a sign-in lasts (raised in step 4, 2026-12-07)
+
+- **Option A:** Identity defaults: a "Remember me" checkbox makes the cookie survive browser restarts; the sign-in
+  expires after 14 days without use (sliding); security-stamp check every 30 minutes (a password change or
+  authenticator reset signs out other browsers within 30 minutes).
+- **Option B:** No "Remember me": the cookie ends when the browser closes, and the sign-in expires after 8 hours without
+  use (sliding); security-stamp check every 5 minutes.
+- **Option C:** As B, but keep "Remember me" with a 7-day limit.
+- **Trade-offs:** A is the most convenient and the longest exposure for a stolen cookie or an unlocked shared
+  computer. B signs people in about once per working day, with MFA each time if H13 = A, and limits a stolen cookie
+  to 8 idle hours; the 5-minute stamp check adds one indexed user lookup per signed-in user every 5 minutes. C sits
+  in between.
+- **Claude's recommendation:** B.
+- **Decision (human, 2026-12-07):** "h14 c - and again, let's revisit later" — Option C: the cookie ends when the
+  browser closes and expires after 8 hours without use (sliding), unless "Remember me" is ticked, which keeps it
+  across browser restarts for at most 7 days; security-stamp check every 5 minutes. To be revisited later (Finding F9).
+- **Claude's view, if different:** Preferred B (no "Remember me"); C is a reasonable middle ground.
+
+### H15. Keep jQuery for client-side validation? (raised by the human in step 4, 2026-12-07)
+
+jQuery is in the app only for the template's client-side validation: jquery-validation plus Microsoft's unobtrusive
+adapter, which reads the `data-val-*` attributes Razor writes from DataAnnotations (N10, N45). jQuery 3.8.0 and 4.1.0
+were both released on 2026-11-17, so the 3.x line still gets releases. The adapter (4.0.0) was last released in July
+2022 and requires jQuery 3. jQuery isn't best practice for new code: modern browsers do everything it was used for.
+
+- **Option A:** Keep it as built (jQuery 3.8.0, loaded only on pages with forms).
+- **Option B:** Remove jQuery, jquery-validation, the adapter and `validation.js`; validate on the server only (it is
+  authoritative anyway), and let the browser's own checks work by dropping `novalidate` (Razor already writes
+  `type="email"`, and the shared tag helper can add `required` / `maxlength` from the same DataAnnotations).
+- **Option C:** Replace the three with `aspnet-client-validation` (MIT, no jQuery, reads the same `data-val-*`
+  attributes); pre-1.0 (0.11.1), last released January 2025.
+- **Trade-offs:** A works today but keeps ~100 KB of JavaScript and two vendored libraries outside NuGet audit, one of
+  them unmaintained since 2022. B removes all of it; errors beyond the browser's basic checks appear after a round
+  trip, which is quick for these small forms (and htmx can make it inline later). C keeps instant validation without
+  jQuery but swaps in another small, slow-moving dependency.
+- **Claude's recommendation:** B.
+- **Decision (human, 2026-12-07):** "h15 b with the site.js additions" — Option B: jQuery, jquery-validation, the
+  unobtrusive adapter and `validation.js` removed; the server validates, the browser checks `required` / `minlength` /
+  `maxlength` / `type="email"` written by the shared tag helper, and about 15 lines in `site.js` show those checks
+  inline in Bootstrap style and check that confirm-password fields match before submitting. Supersedes N10.
+- **Claude's view, if different:** Same as the decision.
+
 Note: H10 and H11 are tenant-isolation questions, so they should have been raised before the code was written (§8c).
 The code exists because I found the problem while writing it; it changes nothing that's committed, and switching to
 the other options is a small change.
@@ -251,7 +331,7 @@ the other options is a small change.
 | N7 | No DbContext pooling | Claude | the context holds per-request tenant state | pooling with state reset | ☐ |
 | N8 | Anonymous pages listed once in `Program.cs`, each with `// REVIEWED:` | Claude | one place to review | `[AllowAnonymous]` per page | ☐ |
 | N9 | `CentralPackageTransitivePinningEnabled` on | Claude | pins vulnerable transitive versions centrally | off | ☐ |
-| N10 | Keep the template's jQuery validation for client-side validation (updated) | Claude | client-side feedback at no extra cost | server-side only | ☐ |
+| N10 | ~~Keep the template's jQuery validation for client-side validation (updated)~~ Superseded by H15 B (2026-12-07) | Claude | client-side feedback at no extra cost | server-side only | ☐ |
 | N11 | Testcontainers: one container per test assembly, one database per fixture | Claude | §7c isolation, speed | container per class | ☐ |
 | N12 | E2E host via `WebApplicationFactory.UseKestrel()` (.NET 10) on a free port | Claude | real Kestrel per §7c | `dotnet run` subprocess | ☐ |
 | N13 | No auto-migrate at app start; tests migrate in the fixture | Claude | explicit schema changes | migrate in Development | ☐ |
@@ -279,6 +359,22 @@ the other options is a small change.
 | N35 | Model checks are unit tests (no database): filters present, migrations match the model | Claude | building the model needs the provider, not a connection | integration tests, as first planned | ☐ |
 | N36 | Local Postgres: random password in git-ignored `.env`, connection string in user-secrets, port bound to 127.0.0.1 | Claude | no secrets in the repo; database not exposed to the network | fixed dev password in the compose file | ☐ |
 | N37 | Naming: `private static readonly` fields PascalCase; IDE1006 enforced in the build | Claude | usual .NET convention; the build had let a naming error through to the format check | `_camelCase` for all private fields | ☐ |
+| N38 | `IEmailSender` in Core; `.eml` files in Development; outside Development a sender that throws | Claude | no email service is chosen yet (a human call with deployment); failing loudly beats a silent no-op | a no-op sender; pick a service now | ☐ |
+| N39 | Emailed links use `App:PublicBaseUrl`; the request's host only in Development/Testing | Claude | a forged `Host` header must never reach a reset or confirmation link | always use the request's host | ☐ |
+| N40 | Badges use Bootstrap 5.3 `text-bg-*` classes (Dismissed = `text-bg-light`) | Claude | each background gets a readable text color, in both themes | `bg-*` plus `text-dark` as CLAUDE.md §7b writes it | ☐ |
+| N41 | One "Invalid sign-in attempt." for a wrong password, unknown email or unconfirmed account | Claude | the sign-in page doesn't reveal which addresses have accounts (matches H12) | "Confirm your email first" for unconfirmed accounts | ☐ |
+| N42 | Auth, two-factor and antiforgery cookies are `Secure` everywhere; the HTTPS launch profile is the only one | Claude | the same cookie rules locally as in production | `SameAsRequest` in Development | ☐ |
+| N43 | One global rate limiter keyed on the routed page and client IP; the three sign-in steps share one count | Claude | case or trailing-slash variants of a URL can't get around it; one place to read | `[EnableRateLimiting]` per page (applies to GET as well) | ☐ |
+| N44 | H14 C built as: 8 h sliding session cookie; "Remember me" = absolute 7 days, checked on every request; sign-in refreshed after every security-stamp change | Claude | the decision's wording; the refresh stops the 5-minute stamp check from signing out the user who made the change | a 7-day sliding cookie (never ends for a daily user) | ☐ |
+| N45 | Front-end libraries vendored from the npm registry, SHA-512 checked (jQuery removed by H15 B) | Claude | supply-chain check for files outside NuGet audit | copy without checking | ☐ |
+| N53 | H15 B built as: the validation tag helper writes `required` / `minlength` / `maxlength` (and `data-match` for `[Compare]`) from DataAnnotations; MVC's `data-val-*` output is switched off; `site.js` shows the browser's messages inline and links them with `aria-describedby` | Claude | one source of rules for server and browser; accessible messages | a separate script per page | ☐ |
+| N46 | htmx configured with no `eval`, no script tags, no indicator styles, same-origin requests only | Claude | each of these would need a weaker CSP or allow script from swapped HTML | htmx defaults | ☐ |
+| N47 | Sign-out is POST only; a GET to `/Account/Logout` shows a "Sign out" button | Claude | a link or image elsewhere can't sign a user out | sign out on GET | ☐ |
+| N48 | Reset password: an unknown email and a bad or expired link get the same message | Claude | no account enumeration on this page either | Identity's messages | ☐ |
+| N49 | Account settings: profile (email shown), password, two-factor; no email change, phone or personal-data pages | Claude | the H3 page list; personal-data pages (download, delete) need their own design | the Identity UI's full set | ☐ |
+| N50 | Constants are PascalCase in `.editorconfig` | Claude | the N37 rules made private constants need a `_` prefix | `_camelCase` constants | ☐ |
+| N51 | The navbar shows the organization name with one primary-key query per page | Claude | a name in the cookie would go stale after a rename | name as a claim | ☐ |
+| N52 | `MapStaticAssets().AllowAnonymous()` (a `// REVIEWED:` line) | Claude | the fallback policy would otherwise block CSS and JS on the sign-in pages; `wwwroot` holds no data | a folder convention | ☐ |
 
 ### Notable decision details
 
@@ -328,7 +424,8 @@ package, the fix is one line in one file. Without it, the only fix is to wait fo
 adapter, which give instant client-side feedback from the same DataAnnotations the server checks. They're updated to
 current versions and set up (in `wwwroot/js/site.js`) to use Bootstrap's `is-invalid` / `invalid-feedback`
 classes, matching the server-side tag helper. Server-side validation stays authoritative. Dropping them would remove
-about 100 KB but make every form round-trip to show errors.
+about 100 KB but make every form round-trip to show errors. *Superseded 2026-12-07 by H15 B: jQuery and both
+plugins were removed; the browser's own checks plus a few lines in `site.js` replace them.*
 
 **N11 — One container per test assembly, one database per fixture.** Starting Postgres takes a few seconds, so one
 container per test project is shared through an xUnit v3 assembly fixture. Each test class fixture creates its own
@@ -480,6 +577,72 @@ migration then applies normally (reproduced twice).
 **N27 — Tool manifest location.** `dotnet new tool-manifest` on SDK 10 writes `dotnet-tools.json` at the repo root.
 CLAUDE.md §7a names `.config/dotnet-tools.json`, which `dotnet tool restore` also finds, so the file was moved there.
 
+**N38 — Email senders.** `IEmailSender` and `EmailMessage` live in Core, so any layer can send without knowing how.
+In Development, `DevFileEmailSender` writes each email to a `.eml` file in `Email:DevFolder` (default:
+`%LOCALAPPDATA%/DiligenceScope/dev-email`, outside the repo) and logs only the masked recipient (`o***@example.test`)
+and the file path (H4). Everywhere else, `UnconfiguredEmailSender` throws: registration fails visibly instead of
+leaving users waiting for an email that was never sent. Choosing a real service is a human call for the deployment
+issue. Tests replace the sender with one that captures messages.
+
+**N39 — Email links.** Links in emails are built from `App:PublicBaseUrl`. Only in Development and Testing may they
+fall back to the request's scheme and host, because a request with a forged `Host` header would otherwise get a
+reset link pointing at another site (host-header poisoning). Outside those environments, a missing setting throws.
+
+**N41 — Sign-in messages.** Identity checks "is the email confirmed" before it checks the password, so telling an
+unconfirmed user to confirm first would reveal, without the password, that the address has an account. The sign-in
+page always offers "Resend the confirmation email" instead. The lockout page does reveal that an account is locked,
+as Identity's template does; it's shown only after five wrong passwords for that address.
+
+**N43 — Rate limiter.** The limiter runs after routing and reads the page from the endpoint
+(`PageActionDescriptor.ViewEnginePath`), so `/account/login/` and `/Account/Login` count together. It limits only
+POSTs. Partition key: policy name plus client IP. Limits are in `RateLimits:Account` and can be lowered in tests.
+Checked by hand: the 11th sign-in POST within a minute returned 429.
+
+**N44 — Session lifetime (H14 C).** Without "Remember me", the cookie is a browser-session cookie whose ticket expires
+after 8 hours without use. With "Remember me", the first sign-in stores its end time (sign-in + 7 days) in the auth
+ticket; every request checks it, and a refresh (password change, stamp check) keeps the original end. Identity's
+security-stamp check runs every 5 minutes. Changing the password, turning two-factor on or off, or resetting the
+authenticator key changes the stamp, so those pages refresh the current browser's sign-in; otherwise the 5-minute check
+would sign out the person who made the change. Other browsers are signed out at their next check.
+
+**N45 — Front-end libraries.** Downloaded from registry.npmjs.org, each tarball checked against the registry's SHA-512
+integrity value: Bootstrap 5.3.9, Bootstrap Icons 1.13.2, htmx 2.0.11. jQuery 3.8.0, jquery-validation 1.22.1 and
+jquery-validation-unobtrusive 4.0.0 were vendored the same way, then removed by H15 B (the template's older copies went
+with them).
+
+**N53 — Validation without jQuery (H15 B).** The shared validation tag helper reads the field's DataAnnotations and
+writes `required` (from `[Required]`, and from MVC's implicit required rule for non-nullable strings), `maxlength` /
+`minlength` (from `[StringLength]`) and, for `[Compare]`, `data-match` (the other field's id) with `data-match-message`.
+It never overwrites a value written in the markup and skips hidden, checkbox and radio inputs. MVC's `data-val-*`
+attributes are switched off (`ClientValidationEnabled = false`). `site.js` sets `noValidate` on each form, so without
+JavaScript the browser shows its own messages, and with it the messages appear inline in each field's
+`invalid-feedback` element, linked with `aria-describedby`, after the first submit attempt and live from then on. The
+confirm-password check runs on every keystroke in either field. About 45 lines rather than the 15 first estimated:
+the accessibility links and live re-checking added the rest. Unit tests cover the tag helper. The browser behavior is
+checked by hand from the rendered markup only (no browser installed yet); an E2E test is added to the plan for step 5.
+
+**N46 — htmx settings.** A `htmx-config` meta tag turns off `eval` (used by `hx-on` and `js:` values), script tags in
+swapped HTML, and the inline indicator `<style>` htmx would otherwise add, and keeps requests same-origin. The CSP
+would block most of these anyway; turning them off stops htmx trying.
+
+**N51 — Navbar organization name.** With H11 B, a signed-in page request makes two small indexed queries: the
+membership check and this primary-key lookup. No query depends on tenant size.
+
+**Step 4 verification (2026-12-07, by hand against the local app, before the step 5 tests):**
+- an anonymous `/` redirects to sign-in, with all N17 headers;
+- registering creates one user, one organization and an Owner membership, and writes a confirmation `.eml`;
+- signing in before confirmation, and with an unknown email, both give "Invalid sign-in attempt.";
+- registering again with the same address (different case) shows the same page, creates nothing, and sends the
+  "someone tried to register" email (H12 B);
+- confirming, then signing in, shows the organization name;
+- a signed-in GET or POST to Login, LoginWith2fa, LoginWithRecoveryCode or Register redirects home with the alert and
+  creates nothing (H10 D);
+- authenticator setup with a TOTP code computed outside the app: the QR PNG is `no-store`, 10 recovery codes are
+  shown once, and the next sign-in asks for a code;
+- "Remember this browser" skips the code on the next sign-in (H13 B);
+- a recovery code signs in;
+- the sign-in rate limit returns 429.
+
 ## Changes to earlier decisions
 
 - **2026-11-30, human:** `REQUIRE_DOCKER` removed ("get rid of it"), following H2. CLAUDE.md §7c now says a missing
@@ -511,6 +674,15 @@ Proposed issues; created 2026-12-07 at the human's request (#2–#8).
   every new file still uncommitted. The same patterns were checked by hand on the uncommitted files (no hits). In
   CI it's fine, because the PR branch is committed. Proposed fix: also scan staged and working-tree changes
   (`git diff -U0 "$BASE"` plus untracked files), or add a `--working-tree` mode, so it works as a pre-commit check.
+- **F9. Revisit 2FA "Remember this browser" and sign-in lifetime** — the human chose H13 B and H14 C for now "to see
+  how it works" and asked to revisit both in a future phase. Proposed issue: review the settings after real use (how
+  often people sign in, whether remembered browsers are used) and decide whether to keep them, shorten them, or move
+  to H13 A / H14 B. Not created yet.
+- **F10. Encrypt authenticator keys and recovery codes at rest** — Identity's default store keeps both unencrypted in
+  `AspNetUserTokens` (found in step 4, 2026-12-07, while writing the recovery-codes page). Anyone who can read the
+  database or a backup can produce valid codes for every user. Proposed issue: protect the token values with Data
+  Protection in a custom user store (or hash the recovery codes), with a migration for existing rows and tests that
+  the stored value isn't the plain key. Not created yet.
 
 ## Promoted to ADR
 

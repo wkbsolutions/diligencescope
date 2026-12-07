@@ -1,0 +1,18 @@
+@* Centered card for the sign-in, registration and password pages. *@
+@{
+    Layout = "_Layout";
+}
+<div class="row justify-content-center">
+    <div class="col-sm-10 col-md-8 col-lg-6 col-xl-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-4">@ViewData["Title"]</h1>
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

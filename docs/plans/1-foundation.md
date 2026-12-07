@@ -47,9 +47,9 @@ src/DiligenceScope.Web/
   Pages/Shared/_Layout.cshtml, _UserMenu, _ToastContainer, _ModalContainer, _StatusBadge, _SeverityBadge
   Pages/Account/* (per H3), Pages/Index (authenticated home), Pages/Error
   TagHelpers/ValidationClassTagHelper.cs   (is-invalid / invalid-feedback, one shared helper)
-  Pages/Account/SignedOutOnlyFilter.cs     (signed-in users can't use Login/2FA/recovery/Register — H10 D)
+  Pages/Account/SignedOutOnlyAttribute.cs  (page filter: signed-in users can't use Login/2FA/recovery/Register — H10 D)
   Ui/BadgeStyles.cs                         (single severity/status → Bootstrap class map)
-  wwwroot/lib/bootstrap (latest 5.3.x), bootstrap-icons, jquery + validation (template copies, updated), htmx (H8c)
+  wwwroot/lib/bootstrap (latest 5.3.x), bootstrap-icons, htmx (H8c); no jQuery (H15 B)
   wwwroot/js/theme.js, site.js; wwwroot/css/site.css (--bs-* vars only)
 tests/DiligenceScope.UnitTests/           Core + BadgeStyles + validation tag helper
 tests/DiligenceScope.IntegrationTests/    PostgresFixture, AppFactory, tenancy/auth/DI tests
@@ -136,11 +136,27 @@ database; no Docker engine ⇒ fail with a clear message, locally and in CI — 
 - H11 B: a signed-in request to an anonymous page still gets the membership check (a removed member is signed out
   there too).
 - Security headers and CSP present on a page response (N17); rate limiter returns 429 over the limit (N16).
+- Added in step 4 (2026-12-07):
+  - H12 B: registering with an existing email (any case) shows the confirmation page, creates no user or
+    organization, and sends the "someone tried to register" email.
+  - Sign-in gives the same message for a wrong password, an unknown email and an unconfirmed account (N41).
+  - H13 B: "Remember this browser" skips the code on the next sign-in; "Forget this browser" and resetting the
+    authenticator both bring it back.
+  - H14 C: a "Remember me" sign-in is rejected after 7 days even when it was used daily; a sign-in without it
+    expires after 8 idle hours; another browser is signed out after a password change. These use a fake `TimeProvider`.
+  - Recovery codes: one signs in, the same one fails a second time. Also check whether failed recovery codes count
+    towards lockout (not yet confirmed), and record the answer.
+  - Reset password: an unknown email and a bad token get the same message (N48); a link works once.
+  - The QR handler needs sign-in, returns `image/png` with `no-store`, and encodes only the caller's own key (H8b).
+  - Sign-out is POST only (N47).
+  - Email links use `App:PublicBaseUrl` when set, and a forged `Host` header doesn't change them (N39).
 
 Unit: BadgeStyles map (every enum value), validation tag helper, Core entity invariants.
 
 E2E: anonymous protected page ⇒ login page; a signed-in user (seeded, confirmed) sees the navbar and toggles
-light/dark (asserts `data-bs-theme` and that it persists after reload).
+light/dark (asserts `data-bs-theme` and that it persists after reload). Added for H15 B (2026-12-07): on Register,
+an empty submit shows inline messages without a request to the server, and mismatched passwords show "The passwords
+don't match." before submitting, then clear when fixed; no CSP violations in the console on any page.
 
 Mutation: `stryker/security.json` → Infrastructure, mutate `Tenancy/**` + `Persistence/AppDbContext*.cs`, tested by
 IntegrationTests, thresholds 90/80/75; `stryker/core.json` → Core, UnitTests, 80/65/60. Excludes migrations,
@@ -149,9 +165,10 @@ generated code, `Program.cs`, logging. Run the security config and report the sc
 ## Order of work
 
 1. ✅ Record the human's decisions in the decisions doc; mark this plan approved (done 2026-12-06).
-2. Scaffold, CPM, `.editorconfig`, tool manifest; build green (no Docker needed).
-3. Core + Infrastructure (entities, AppDbContext, tenancy, migration), unit tests.
-4. Web: Identity pages, layout, UI helpers, security middleware.
+2. ✅ Scaffold, CPM, `.editorconfig`, tool manifest; build green (no Docker needed).
+3. ✅ Core + Infrastructure (entities, AppDbContext, tenancy, migration), unit tests.
+4. ✅ Web: Identity pages, layout, UI helpers, security middleware. H12–H14 decided 2026-12-07 (duplicate-email
+   registration, "remember this browser" for 2FA, sign-in lifetime).
 5. Integration + E2E tests, Stryker — need a container engine (H1) and PowerShell 7; if they aren't available
    when this step starts, work stops and the human is told.
 6. ADRs, smoke checklist, full verification, stage files, summary.

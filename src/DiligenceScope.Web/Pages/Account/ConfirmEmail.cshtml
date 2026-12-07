@@ -1,0 +1,22 @@
+@page
+@model ConfirmEmailModel
+@{
+    ViewData["Title"] = Model.Confirmed ? "Email confirmed" : "Link not valid";
+}
+
+@if (Model.Confirmed)
+{
+    <div class="alert alert-success d-flex align-items-start" role="status">
+        <i class="bi bi-check-circle me-2" aria-hidden="true"></i>
+        <div>Thanks, your email address is confirmed.</div>
+    </div>
+    <a asp-page="./Login" class="btn btn-primary w-100">Sign in</a>
+}
+else
+{
+    <div class="alert alert-danger d-flex align-items-start" role="alert">
+        <i class="bi bi-x-octagon me-2" aria-hidden="true"></i>
+        <div>This confirmation link isn't valid or has expired.</div>
+    </div>
+    <a asp-page="./ResendEmailConfirmation" class="btn btn-primary w-100">Send a new link</a>
+}

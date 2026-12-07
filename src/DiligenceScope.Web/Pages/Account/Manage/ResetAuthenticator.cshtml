@@ -1,0 +1,17 @@
+@page
+@model ResetAuthenticatorModel
+@{
+    ViewData["Title"] = "Reset the authenticator key";
+}
+
+<div class="alert alert-warning d-flex align-items-start" role="alert">
+    <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+    <div>
+        Your current authenticator app entry stops working, two-factor authentication turns off until you verify the
+        new key, and browsers that skip the code will ask for it again.
+    </div>
+</div>
+<form method="post">
+    <button type="submit" class="btn btn-danger">Reset the authenticator key</button>
+    <a asp-page="./TwoFactor" class="btn btn-link">Cancel</a>
+</form>

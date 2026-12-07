@@ -8,6 +8,8 @@
   <ItemGroup>
     <!-- Needed by `dotnet ef` with this project as the startup project; not shipped. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!-- Authenticator QR code, rendered server-side as PNG (decision H8b). -->
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 
   <ItemGroup>

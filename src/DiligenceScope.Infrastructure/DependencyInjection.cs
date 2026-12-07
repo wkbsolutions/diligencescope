@@ -1,4 +1,6 @@
+using DiligenceScope.Core.Email;
 using DiligenceScope.Core.Tenancy;
+using DiligenceScope.Infrastructure.Email;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Infrastructure.Persistence;
 using DiligenceScope.Infrastructure.Tenancy;
@@ -7,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace DiligenceScope.Infrastructure;
 
@@ -44,6 +47,25 @@ public static class DependencyInjection
             sp.GetRequiredService<UserManager<ApplicationUser>>(),
             sp.GetRequiredService<ITenantBootstrap>(),
             sp.GetRequiredService<TimeProvider>()));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Registers the email sender: emails written to files in Development (decision H4), a sender that refuses to
+    /// send everywhere else until a real email service is chosen (decision N38). Tests replace it.
+    /// </summary>
+    public static IServiceCollection AddEmail(this IServiceCollection services, IHostEnvironment environment)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        if (environment.IsDevelopment())
+        {
+            services.AddSingleton<IEmailSender, DevFileEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<IEmailSender, UnconfiguredEmailSender>();
+        }
 
         return services;
     }

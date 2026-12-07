@@ -1,0 +1,26 @@
+@page
+@model ResendEmailConfirmationModel
+@{
+    ViewData["Title"] = "Resend the confirmation email";
+}
+
+@if (Model.Sent)
+{
+    <div class="alert alert-info d-flex align-items-start" role="status">
+        <i class="bi bi-envelope me-2" aria-hidden="true"></i>
+        <div>If that address has an account that isn't confirmed yet, we've sent it a new confirmation link.</div>
+    </div>
+    <a asp-page="./Login" class="btn btn-outline-primary w-100">Back to sign in</a>
+}
+else
+{
+    <form method="post">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+        <div class="mb-4">
+            <label asp-for="Input.Email" class="form-label"></label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="email" autofocus />
+            <span asp-validation-for="Input.Email"></span>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Send link</button>
+    </form>
+}

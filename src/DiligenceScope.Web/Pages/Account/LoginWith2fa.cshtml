@@ -1,0 +1,29 @@
+@page
+@model LoginWith2faModel
+@{
+    ViewData["Title"] = "Two-factor authentication";
+}
+
+<p>Enter the 6-digit code from your authenticator app.</p>
+
+<form method="post" asp-route-returnUrl="@Model.ReturnUrl" asp-route-rememberMe="@Model.RememberMe">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Input.TwoFactorCode" class="form-label"></label>
+        <input asp-for="Input.TwoFactorCode" class="form-control" autocomplete="one-time-code" inputmode="numeric" autofocus />
+        <span asp-validation-for="Input.TwoFactorCode"></span>
+    </div>
+    <div class="form-check mb-4">
+        <input asp-for="Input.RememberBrowser" class="form-check-input" />
+        <label asp-for="Input.RememberBrowser" class="form-check-label"></label>
+        <div class="form-text">Only on a browser nobody else uses.</div>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Verify</button>
+</form>
+
+<p class="small mt-4 mb-0">
+    No access to your authenticator app?
+    <a asp-page="./LoginWithRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">Use a recovery code</a>.
+</p>
