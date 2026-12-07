@@ -47,6 +47,7 @@ src/DiligenceScope.Web/
   Pages/Shared/_Layout.cshtml, _UserMenu, _ToastContainer, _ModalContainer, _StatusBadge, _SeverityBadge
   Pages/Account/* (per H3), Pages/Index (authenticated home), Pages/Error
   TagHelpers/ValidationClassTagHelper.cs   (is-invalid / invalid-feedback, one shared helper)
+  Pages/Account/SignedOutOnlyFilter.cs     (signed-in users can't use Login/2FA/recovery/Register — H10 D)
   Ui/BadgeStyles.cs                         (single severity/status → Bootstrap class map)
   wwwroot/lib/bootstrap (latest 5.3.x), bootstrap-icons, jquery + validation (template copies, updated), htmx (H8c)
   wwwroot/js/theme.js, site.js; wwwroot/css/site.css (--bs-* vars only)
@@ -130,6 +131,10 @@ database; no Docker engine ⇒ fail with a clear message, locally and in CI — 
 - Bootstrap (H7): `Begin` throws when a tenant is already set; a bootstrap save without an Added Organization with
   `Id == CurrentOrgId` throws; Organization can't be deleted or modified outside the current org (N21).
 - Anonymous pages: the set of anonymous endpoints equals the N8 list exactly.
+- H10 D: a signed-in user's GET and POST to Login, LoginWith2fa, LoginWithRecoveryCode and Register redirect to `/`
+  and change nothing (no new sign-in, user or organization).
+- H11 B: a signed-in request to an anonymous page still gets the membership check (a removed member is signed out
+  there too).
 - Security headers and CSP present on a page response (N17); rate limiter returns 429 over the limit (N16).
 
 Unit: BadgeStyles map (every enum value), validation tag helper, Core entity invariants.

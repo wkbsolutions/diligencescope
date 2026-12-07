@@ -61,6 +61,10 @@ How the values get set:
 | Sign-in (and security-stamp refresh) | the claims-principal factory, after Identity has verified the credentials | `UserId` of the user being signed in, so it can read that user's memberships to pick the `org_id` claim |
 | Registration | `OrganizationOnboarding`, through `ITenantBootstrap.Begin(orgId)` (H7) | `OrgId` of the Organization being created in the same unit of work |
 
+*Added 2026-12-06 (decision H10 D, no change to the rules above):* signed-in users can't use the pages that sign
+someone in or create an account (Login, LoginWith2fa, LoginWithRecoveryCode, Register); a shared server-side page
+filter redirects them. So a request never signs in a second user, and the once-per-request rule never has to give.
+
 ### 2. Request flow (H6)
 
 ```

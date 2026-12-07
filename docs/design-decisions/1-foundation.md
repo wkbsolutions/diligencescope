@@ -1,6 +1,7 @@
 # Design decisions — #1 Day 1: foundation
 
-> **All human calls decided (2026-11-30). Plan approved (human, 2026-12-06: "the plan and decisions are approved").**
+> **H1–H9 decided (2026-11-30). Plan approved (human, 2026-12-06: "the plan and decisions are approved").
+> H10 and H11 raised in step 3 and decided (2026-12-06).**
 
 Plan: `docs/plans/1-foundation.md` · PR: #<pr> · Code written by: Claude
 
@@ -177,6 +178,66 @@ where the image is made, not who sees the secret. The page is sign-in only and s
   today; AuditEvent and the MFA-required policy deferred (F1, F2).
 - **Claude's view, if different:**
 
+### H10. Can the request's user change before an organization is set? (raised in step 3, 2026-12-06)
+
+ADR 0002 §1 says each value in the tenant context is set **once per request**. While writing the sign-in path I found
+a case where that breaks: a signed-in user (A) opens the login page and signs in as someone else (B). The
+claims-principal factory sets the user to B in a request where A was already set, so a strict "once" rule throws and
+the sign-in fails with a 500. The same clash can happen if A's cookie is refreshed at the start of that request.
+
+- **Option A (implemented, pending your call):** the user can be replaced **only while no organization is set**. Once
+  `OrgId` is set, the user is fixed, and changing it throws. Covered by unit tests (`LetsTheUserBeReplacedWhileNoOrganizationIsSet`,
+  `FixesTheUserOnceAnOrganizationIsSet`).
+- **Option B:** strict once, as the ADR says. The login page signs the current user out and redirects before showing
+  the form; the rare cookie-refresh clash stays a 500.
+- **Option C:** the claims factory finds the user's memberships without the tenant context, which needs
+  `IgnoreQueryFilters` (forbidden) or a second, unfiltered context.
+- **Option D (added 2026-12-06, when asked how H10 would be fixed under H11 B):** keep strict "once" as the ADR says,
+  and remove the clash at its source: a signed-in user can't use the pages that sign someone in or create an
+  account (Login, LoginWith2fa, LoginWithRecoveryCode, Register). A GET redirects to `/` with an alert ("You're
+  signed in as a@example.com. Sign out to use a different account."), and a POST is refused the same way, enforced
+  on the server by one shared page filter. Then no request ever signs in a second user, and a cookie refresh only
+  re-sets the same user, which "once" allows. Works with H11 A or B. Tests: integration tests that a signed-in user's
+  GET and POST to each of those pages redirect and change nothing.
+- **Trade-offs:** A keeps one code path and allows changing user only while no tenant data is visible: the user only
+  decides which of *their own* memberships the filter shows. B is stricter but adds a login-page special case and
+  keeps a rare failure. C adds a bypass of the filters, which is what ADR 0002 avoids. D keeps the ADR's rule
+  unchanged and has no failure case, at the cost of one shared filter and a small user-facing behavior (you must sign
+  out to switch accounts, which is how most sites work). With H11 B, A no longer works at all, because the middleware
+  sets the organization on the login page too; D is the fix that does.
+- **Claude's recommendation:** A at first; changed to D once D was written up (it keeps ADR 0002's rule unchanged and
+  works with either H11 option).
+- **Decision (human, 2026-12-06):** "h10 d" — Option D: the user is set once per request (same value allowed), and
+  signed-in users can't use Login, LoginWith2fa, LoginWithRecoveryCode or Register (GET redirects to `/` with an
+  alert, POST refused; one shared server-side page filter). Implemented in `TenantContext` in step 3; the page filter
+  and its tests come with the account pages in step 4.
+- **Claude's view, if different:** Same as the decision.
+
+### H11. Which requests does the tenant middleware check? (raised in step 3, 2026-12-06)
+
+ADR 0002 §2 shows every signed-in request going through the membership check. As implemented, the middleware
+**skips** signed-in requests to endpoints marked anonymous (sign-in pages, and static files once step 4 marks them
+anonymous) and URLs that match no endpoint. Those requests run with **no tenant**, so tenant data is invisible there.
+
+- **Option A (implemented, pending your call):** check only signed-in requests to endpoints that need authorization.
+- **Option B:** check every signed-in request, as the ADR diagram shows.
+- **Trade-offs:** A avoids a database query for every CSS/JS/image request and is needed for H10's login case (with B,
+  a signed-in user on the login page gets a tenant, so signing in as someone else throws even under H10 A). The cost
+  is that anonymous pages can never show tenant data to a signed-in user, which is fail-closed and matches the plan
+  (no anonymous page shows tenant data). B is closer to the ADR's wording but costs a query per static file and
+  breaks H10 A.
+- **Claude's recommendation:** A. If accepted, ADR 0002 §2's diagram is amended to show the anonymous-endpoint skip.
+- **Decision (human, 2026-12-06):** "h11 b" — Option B: every signed-in request gets the membership check, whatever
+  the endpoint, as ADR 0002 §2 shows. ADR unchanged.
+- **Claude's view, if different:** Preferred A, to avoid one database query per static-file request from a signed-in
+  user. With H10 D both options are safe, so this is a performance trade-off: B costs one indexed lookup per request,
+  and fingerprinted static files are cached by the browser, so most of those requests happen on the first page load.
+  If it ever shows up in profiling, it's a new human call.
+
+Note: H10 and H11 are tenant-isolation questions, so they should have been raised before the code was written (§8c).
+The code exists because I found the problem while writing it; it changes nothing that's committed, and switching to
+the other options is a small change.
+
 ## Notable decisions (human review required)
 
 | # | Decision | Made by | Why | Alternatives considered | Reviewed by human |
@@ -208,6 +269,16 @@ where the image is made, not who sees the secret. The page is sign-in only and s
 | N25 | Template code fixed rather than analyzer rules relaxed (empty `OnGet` removed; `await app.RunAsync()`) | Claude | both were real issues, not noise | relax S1186 / S6966 | ☐ |
 | N26 | No `end_of_line` in `.editorconfig` | Claude | git converts line endings per OS, so a fixed value breaks the format check on one side | `crlf` or `lf` plus `.gitattributes` | ☐ |
 | N27 | Tool manifest moved to `.config/dotnet-tools.json` | Claude | CLAUDE.md §7a names that path; SDK 10 creates it at the repo root | keep at root and change CLAUDE.md | ☐ |
+| N28 | Entity properties are get-only; EF Core writes their backing fields | Claude | application code can't set `OrgId` or soft-delete fields at all; avoids Sonar S1144 on private setters | private setters + relax S1144 | ☐ |
+| N29 | A dedicated `TenantIsolationException` (derives from `InvalidOperationException`) | Claude | tests can tell a tenancy violation from a database error | plain `InvalidOperationException` | ☐ |
+| N30 | Tenant-setting members are `internal`; tests see them via `InternalsVisibleTo`; onboarding registered with a factory | Claude | the compiler stops the Web project from setting the tenant | public members, reviewed by convention | ☐ |
+| N31 | Migrations folder treated as generated code in `.editorconfig` | Claude | the only analyzer relaxation so far; tool output | hand-edit each migration | ☐ |
+| N32 | Enums stored as strings (`Role` as `varchar(32)`) | Claude | readable rows; reordering enum members can't corrupt data | integers | ☐ |
+| N33 | Indexes `(UserId, OrgId)` unique and `(OrgId)` on Memberships, `(OrgId)` on Engagements; all our FKs `Restrict` | Claude | fit the planned queries; no silent cascading deletes | cascade deletes | ☐ |
+| N34 | Default EF Core table names (PascalCase, quoted) | Claude | no extra package (a naming-convention package would be a human call) | snake_case via a package | ☐ |
+| N35 | Model checks are unit tests (no database): filters present, migrations match the model | Claude | building the model needs the provider, not a connection | integration tests, as first planned | ☐ |
+| N36 | Local Postgres: random password in git-ignored `.env`, connection string in user-secrets, port bound to 127.0.0.1 | Claude | no secrets in the repo; database not exposed to the network | fixed dev password in the compose file | ☐ |
+| N37 | Naming: `private static readonly` fields PascalCase; IDE1006 enforced in the build | Claude | usual .NET convention; the build had let a naming error through to the format check | `_camelCase` for all private fields | ☐ |
 
 ### Notable decision details
 
@@ -364,6 +435,48 @@ rules have been relaxed so far**; the relaxations section of `.editorconfig` is 
 Windows, LF on the Ubuntu CI runner). A fixed `end_of_line` in `.editorconfig` would make
 `dotnet format --verify-no-changes` fail on one of the two. Shell scripts keep `end_of_line = lf`.
 
+**N28 — Get-only entity properties.** `public Guid OrgId { get; }` has no setter for application code to call, not
+even a private one. EF Core maps it through the compiler-generated backing field because each property is configured
+explicitly in its `IEntityTypeConfiguration`. Values set in constructors (name, role, timestamps) are bound through
+EF Core's constructor binding when rows are read. This came up because SonarAnalyzer S1144 flagged the private
+setters as unused (EF Core writes them by reflection); rather than relax S1144 for all code, the setters were removed.
+
+**N29 — `TenantIsolationException`.** Thrown by `AppDbContext.EnforceTenancy` and `TenantContext`. Messages name the
+entity type and state, never IDs or data (ADR 0002 §4). It derives from `InvalidOperationException`, as ADR 0002 said.
+
+**N30 — Internal tenant-setting members.** `TenantContext.SetUser`, `SetOrganization` and `ITenantBootstrap` are
+`internal` to Infrastructure. Only the middleware, the claims factory and onboarding (all in Infrastructure) can set
+the tenant; the Web project can only read `ITenantContext`. `OrganizationOnboarding` therefore has an internal
+constructor and is registered with a factory lambda. The DI container's startup validation can't see a factory's
+dependencies, so the step-5 test that resolves every registered service is what proves the registration works.
+This keeps H7 as decided (a narrow `ITenantBootstrap.Begin` used only by onboarding) and adds compiler enforcement.
+
+**N31 — Migrations as generated code.** EF Core marks the migration Designer and snapshot files `<auto-generated>` but
+not the main migration file, so IDE0161 (block namespace) and CA1861 (constant arrays) failed the build on generated
+code. `.editorconfig` sets `generated_code = true` for `src/DiligenceScope.Infrastructure/Persistence/Migrations/*.cs`
+only. **This is the only analyzer relaxation so far.**
+
+**N33 — Indexes and foreign keys.** The per-request membership check filters on `(UserId, OrgId)` and the sign-in
+lookup on `UserId`, so one unique `(UserId, OrgId)` index serves both (UserId first). `(OrgId)` serves listing an
+organization's members later, and Engagements by tenant. Largest-tenant sizing: every Day 1 query is by primary key
+or one of these indexes, one query per request at most for tenancy. Every foreign key from our tables (to
+Organizations and AspNetUsers) is `Restrict`: deleting a user or organization never silently deletes memberships
+or engagements.
+
+**N35 — Model checks without a database.** `AppDbContextModelTests` builds the EF Core model with the Npgsql
+provider and a dummy connection string (no connection is opened) and checks: every `ITenantOwned` entity has the
+`Tenant` filter, every `ISoftDeletable` the `SoftDelete` filter, Organization has its filter, and
+`HasPendingModelChanges()` is false (a model change without a migration fails the test). The plan listed the
+filter check under integration tests; it needs no database, so it runs faster as a unit test.
+
+**Step 3 verification (2026-12-06).** Three deliberate bugs, applied one at a time with the build checked each time,
+were each caught by the expected test: the convention tenant filter not applied (Engagement caught by
+`EveryTenantOwnedEntityHasTheTenantFilter`), the user allowed to change after the tenant is set
+(`FixesTheUserOnceAnOrganizationIsSet`), and a column length changed without a migration (`MigrationsMatchTheModel`).
+On an empty database, `dotnet ef database update` logs one "Failed executing DbCommand" for
+`SELECT ... FROM "__EFMigrationsHistory"`: EF Core reads the history before creating the table. Expected; the
+migration then applies normally (reproduced twice).
+
 **N27 — Tool manifest location.** `dotnet new tool-manifest` on SDK 10 writes `dotnet-tools.json` at the repo root.
 CLAUDE.md §7a names `.config/dotnet-tools.json`, which `dotnet tool restore` also finds, so the file was moved there.
 
@@ -376,24 +489,24 @@ CLAUDE.md §7a names `.config/dotnet-tools.json`, which `dotnet tool restore` al
 - **2026-11-30, human:** security findings that describe exploitable weaknesses in code about to be deployed are
   kept in a private companion repo until fixed ("c"). Two draft findings were moved there before the first commit
   and replaced here by placeholders S-001 and S-002. The process itself (classification rule, `SECURITY.md`,
-  secret scanning) is proposed as its own issue, "Private handling of security findings".
+  secret scanning) is its own issue, "Private handling of security findings" (#8).
 
 ## Findings
 
-Proposed issues; the human creates them.
+Proposed issues; created 2026-12-07 at the human's request (#2–#8).
 
-- **F1. Add AuditEvent and audit sign-in and MFA events** — Day 1 ships login and MFA without audit (H9). Also covers
+- **F1. Add AuditEvent and audit sign-in and MFA events** (#2) — Day 1 ships login and MFA without audit (H9). Also covers
   the audit row CLAUDE.md 1a requires for each soft delete.
-- **F2. Require MFA for Owner/Advisor on engagement pages** — policy deferred until engagement pages exist (H9).
-- **F3. Clean up unconfirmed registrations and their organizations** — H5 creates the org before confirmation, so
+- **F2. Require MFA for Owner/Advisor on engagement pages** (#3) — policy deferred until engagement pages exist (H9).
+- **F3. Clean up unconfirmed registrations and their organizations** (#4) — H5 creates the org before confirmation, so
   abandoned sign-ups leave orgs nobody can reach.
-- **F4. Security Stryker config covers one project** — `stryker/security.json` targets Infrastructure; authorization
+- **F4. Security Stryker config covers one project** (#5) — `stryker/security.json` targets Infrastructure; authorization
   handlers in Web will need a second run or config.
-- **F5. Flag `ExecuteUpdate` / `ExecuteDelete` in `scripts/red-flags.sh`** — they skip SaveChanges enforcement, so
+- **F5. Flag `ExecuteUpdate` / `ExecuteDelete` in `scripts/red-flags.sh`** (#6) — they skip SaveChanges enforcement, so
   they can change `OrgId` or hard-delete soft-deletable rows (ADR 0002, residual risks). Proposed fix: add both to
   `RED_FLAG_PATTERN`.
 - **S-001, S-002 — security findings, tracked privately; must be fixed before deployment.**
-- **F8. `red-flags.sh` only scans committed changes** — it diffs `"$BASE"...HEAD`, so before a commit it reports
+- **F8. `red-flags.sh` only scans committed changes** (#7) — it diffs `"$BASE"...HEAD`, so before a commit it reports
   "no unreviewed red-flag patterns" without having looked at anything. Confirmed in step 2: the scan passed with
   every new file still uncommitted. The same patterns were checked by hand on the uncommitted files (no hits). In
   CI it's fine, because the PR branch is committed. Proposed fix: also scan staged and working-tree changes

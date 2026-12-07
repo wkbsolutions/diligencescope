@@ -1,7 +1,25 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- DbContext, migrations, tenancy, identity persistence. References ASP.NET Core for the tenant middleware and
+       Identity; only Core is kept free of ASP.NET Core (CLAUDE.md section 3). -->
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DiligenceScope.Core\DiligenceScope.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Tenant-setting members are internal so the Web project can't call them (ADR 0002); the tests can. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="DiligenceScope.UnitTests" />
+    <InternalsVisibleTo Include="DiligenceScope.IntegrationTests" />
   </ItemGroup>
 
 </Project>
