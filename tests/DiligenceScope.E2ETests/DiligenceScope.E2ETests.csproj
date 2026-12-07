@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared test settings and packages: tests/Directory.Build.props -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\DiligenceScope.Web\DiligenceScope.Web.csproj" />
+  </ItemGroup>
+
+</Project>

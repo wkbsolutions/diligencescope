@@ -1,0 +1,25 @@
+<Project>
+  <!-- Shared settings for every test project. Imports the repo-root Directory.Build.props first. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <!-- Run under VSTest, not Microsoft.Testing.Platform (decision N3). xunit.v3 4.x marks test projects as
+         Testing Platform apps, and the .NET 10 SDK then refuses `dotnet test` in VSTest mode. ci.yml and
+         CLAUDE.md section 9 use VSTest options (filter, trx logger, "XPlat Code Coverage" collector). -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

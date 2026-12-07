@@ -202,6 +202,12 @@ where the image is made, not who sees the secret. The page is sign-in only and s
 | N19 | The claims-principal factory may set `ITenantContext.UserId` at sign-in | Claude | needed to read the user's memberships before a cookie exists | a separate unfiltered lookup path | ☐ |
 | N20 | Missing membership on a request ⇒ sign out and redirect to login | Claude | fail closed with a clear outcome | continue with no tenant; a "no organization" page | ☐ |
 | N21 | Organization writes: add only when bootstrapping, modify only the current org, never delete | Claude | Organization is the tenant itself, so it isn't `ITenantOwned` | treat Organization as unrestricted | ☐ |
+| N22 | Package versions newer than the plan listed (latest stable on 2026-12-06) | Claude | the prompt asks for current stable versions | the versions in the plan | ☐ |
+| N23 | Shared test-project settings in `tests/Directory.Build.props` | Claude | one place for test packages and the VSTest switch | repeat in each `.csproj` | ☐ |
+| N24 | Template cleanup: removed the Privacy page, `[IgnoreAntiforgeryToken]` on Error, and the inline import map | Claude | §5 forbids the last two; Privacy isn't in the plan | keep and fix in step 4 | ☐ |
+| N25 | Template code fixed rather than analyzer rules relaxed (empty `OnGet` removed; `await app.RunAsync()`) | Claude | both were real issues, not noise | relax S1186 / S6966 | ☐ |
+| N26 | No `end_of_line` in `.editorconfig` | Claude | git converts line endings per OS, so a fixed value breaks the format check on one side | `crlf` or `lf` plus `.gitattributes` | ☐ |
+| N27 | Tool manifest moved to `.config/dotnet-tools.json` | Claude | CLAUDE.md §7a names that path; SDK 10 creates it at the repo root | keep at root and change CLAUDE.md | ☐ |
 
 ### Notable decision details
 
@@ -327,6 +333,40 @@ issue.
 `ITenantOwned`. SaveChanges still guards it: it can only be added while bootstrapping (H7) and only with
 `Id == CurrentOrgId`; it can be modified only if it's the current org; it can never be deleted in v1. ADR 0002 §4.
 
+**N3 update (step 2, 2026-12-06).** xunit.v3 4.x marks every test project as a Microsoft.Testing.Platform app, and
+the .NET 10 SDK then stops `dotnet test` in VSTest mode with "Testing with VSTest target is no longer supported".
+Setting `IsTestingPlatformApplication=false` (in `tests/Directory.Build.props`) keeps the projects on VSTest through
+`xunit.runner.visualstudio`, so `ci.yml` and the CLAUDE.md §9 commands work unchanged. Verified with two temporary
+tests (one passing, one failing on purpose) run with the exact CI command: 1 passed, 1 failed, exit code 1, and the
+TRX and Cobertura coverage files were produced. The temporary tests were deleted. Moving to Microsoft.Testing.
+Platform later would mean new `dotnet test` options in `ci.yml` and CLAUDE.md §9, which is a human call.
+
+**N22 — Newer package versions.** Newer releases had come out since planning (2026-11-30). Used:
+SonarAnalyzer.CSharp 10.38.0.16364 (plan: 10.37), xunit.v3 4.0.4, xunit.runner.visualstudio 4.0.2,
+Microsoft.Playwright 1.65.2 (plan: 1.65.1), QRCoder 1.9.0, coverlet.collector 10.1.1. Unchanged: Microsoft.* 10.0.15,
+Npgsql EF 10.0.4, Testcontainers.PostgreSql 4.17.0, Microsoft.NET.Test.Sdk 18.12.0, dotnet-stryker 5.2.0, dotnet-ef 10.0.15.
+
+**N23 — `tests/Directory.Build.props`.** It imports the root `Directory.Build.props`, then adds what every test
+project shares: `OutputType=Exe` (needed by xunit.v3), `IsTestProject`, the VSTest switch (N3), the four test
+packages and `using Xunit`. Each test `.csproj` keeps only its project references. Project-specific packages
+(Testcontainers, Mvc.Testing, Playwright) go in the project that uses them.
+
+**N24 — Template cleanup.** The Razor Pages template's `ErrorModel` has `[IgnoreAntiforgeryToken]`, which §5
+forbids. It's removed; the Error page only handles GET, which antiforgery doesn't check. `_Layout` had an empty
+`<script type="importmap">`, which is inline script; removed. The Privacy page and its links are removed because the
+plan doesn't include one. The rest of the template layout is replaced in step 4.
+
+**N25 — Fix the code, not the rule.** The first build with SonarAnalyzer failed on two template lines: S1186 (an
+empty `OnGet` in `IndexModel`) and S6966 (`app.Run()` in an async context). Both were fixed in code. **No analyzer
+rules have been relaxed so far**; the relaxations section of `.editorconfig` is empty.
+
+**N26 — No `end_of_line`.** The repo has no `.gitattributes` and git converts line endings on checkout (CRLF on
+Windows, LF on the Ubuntu CI runner). A fixed `end_of_line` in `.editorconfig` would make
+`dotnet format --verify-no-changes` fail on one of the two. Shell scripts keep `end_of_line = lf`.
+
+**N27 — Tool manifest location.** `dotnet new tool-manifest` on SDK 10 writes `dotnet-tools.json` at the repo root.
+CLAUDE.md §7a names `.config/dotnet-tools.json`, which `dotnet tool restore` also finds, so the file was moved there.
+
 ## Changes to earlier decisions
 
 - **2026-11-30, human:** `REQUIRE_DOCKER` removed ("get rid of it"), following H2. CLAUDE.md §7c now says a missing
@@ -353,6 +393,11 @@ Proposed issues; the human creates them.
   they can change `OrgId` or hard-delete soft-deletable rows (ADR 0002, residual risks). Proposed fix: add both to
   `RED_FLAG_PATTERN`.
 - **S-001, S-002 — security findings, tracked privately; must be fixed before deployment.**
+- **F8. `red-flags.sh` only scans committed changes** — it diffs `"$BASE"...HEAD`, so before a commit it reports
+  "no unreviewed red-flag patterns" without having looked at anything. Confirmed in step 2: the scan passed with
+  every new file still uncommitted. The same patterns were checked by hand on the uncommitted files (no hits). In
+  CI it's fine, because the PR branch is committed. Proposed fix: also scan staged and working-tree changes
+  (`git diff -U0 "$BASE"` plus untracked files), or add a `--working-tree` mode, so it works as a pre-commit check.
 
 ## Promoted to ADR
 

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Domain entities, enums, rules and interfaces. No EF Core or ASP.NET Core references (CLAUDE.md section 3). -->
+
+</Project>
