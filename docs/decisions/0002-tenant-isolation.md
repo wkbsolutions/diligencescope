@@ -185,6 +185,24 @@ using it anywhere else stands out in review. SaveChanges enforcement itself has 
 | T11 | The bootstrap door is used to write into an existing Organization | `Begin` only on an empty scope; the save must add that Organization | integration tests |
 | T12 | Weak tests pass while the enforcement is broken | Stryker `security.json` mutates the tenancy code, break threshold 75% | mutation run |
 
+*Added 2026-12-07 (verification in step 5, no change to the decision):* the "Proven by" column maps to these tests.
+
+| # | Tests (`tests/DiligenceScope.IntegrationTests` unless noted) |
+|---|---|
+| T1, T2 | `TenantIsolationTests.OrgBCannotListOrgAsEngagements`, `OrgBCannotReadOrgAsEngagementByItsId` |
+| T3 | `TenantIsolationTests.OrgBCannotEditOrgAsEngagement`, `OrgBCannotDeleteOrgAsEngagement` |
+| T4 | `TenantIsolationTests.AddingAnEntityWithAnotherOrgIdThrows`, `OrgACannotMoveAnEngagementToOrgB`, `TheSynchronousSaveIsCheckedToo`; `NewEntitiesGetTheTenantsOrgId` |
+| T5, T6 | `TenantResolutionTests.ARemovedMemberIsSignedOutAtTheNextRequest` (also on an anonymous page, H11 B), `ACookieWithoutAnOrganizationIsRefused`; `OrganizationClaimTests.AMemberRemovedFromAnOrganizationWithOtherMembersLosesAccessAtOnce` |
+| T7 | `UnitTests/Infrastructure/AppDbContextModelTests` (every tenant-owned entity has the filter; migrations match the model) |
+| T8 | `TenantIsolationTests.WithNoTenantNothingIsVisibleOrWritable` |
+| T9 | `SoftDeleteTests.RemoveHidesTheRowButKeepsIt` (checked with plain SQL outside EF Core) |
+| T11 | `OrganizationWriteTests` (bootstrap must add its organization; organizations added only while bootstrapping, changed only by their own tenant, never deleted) |
+| T12 | Stryker `security.json`: **92.24%** on 2026-12-07 (break 75, high 90); survivors are exception-message texts and one equivalent mutant, listed in the decisions doc |
+| — | Users in two organizations: `TenantIsolationTests.AMemberOfTwoOrganizationsSeesBothButOnlyTheCurrentOnesMembers`, `OrganizationClaimTests.SignInPicksTheOldestMembership` |
+
+Every planted bug in this design's code (filter not applied, membership check always passing, user or organization
+allowed to change mid-request) was caught by the tests above; the list is in the decisions doc, "Step 5 verification".
+
 ## Residual risks (not covered by this design)
 
 - **`ExecuteUpdate` / `ExecuteDelete` skip `SaveChanges`.** The filters still scope their `WHERE` clause, but they can

@@ -172,7 +172,8 @@ generated code, `Program.cs`, logging. Run the security config and report the sc
 5. ✅ Integration + E2E tests, Stryker (2026-12-07; H16 B and H17 A applied).
    Needed a container engine (H1) and PowerShell 7; if they aren't available
    when this step starts, work stops and the human is told.
-6. ADRs, smoke checklist, full verification, stage files, summary.
+6. ✅ ADRs, smoke checklist, full verification, stage files, summary (2026-12-07; H18 decided and applied). PR description draft:
+   `docs/plans/1-foundation-pr.md`.
 
 ## Verification (end of day)
 

@@ -369,6 +369,10 @@ circular tests, which are a common failure of AI-written test suites.
   projects unless the human asks for that specific action. These are public.
 - Never put client names, client systems, customer data or security vulnerabilities into an issue, PR or
   commit message.
+- **No `tech-debt` label unless the human decides it.** Don't put `tech-debt` on an issue you propose or create;
+  pick the label that says what the work is (`feature`, `enhancement`, `bug`, `security`, …). If something seems like
+  tech debt (cleanup or refactoring of code that already works), say so in the proposal, explain why, and ask the
+  human to decide. Add the label only after they say so.
 
 ## 8c. Design decisions — Claude calls them out, the human decides
 
