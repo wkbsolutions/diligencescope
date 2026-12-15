@@ -1,0 +1,7 @@
+@model string?
+@if (Model is not null)
+{
+    <span class="navbar-text me-3" title="Organization">
+        <i class="bi bi-building me-1" aria-hidden="true"></i><span class="visually-hidden">Organization: </span>@Model
+    </span>
+}

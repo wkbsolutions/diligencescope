@@ -1,0 +1,7 @@
+@* Shared modal for create/edit forms: htmx loads a form partial into #modal-container (hx-target), and site.js
+   opens the modal after the swap. The loaded partial supplies the element with id "app-modal-title". *@
+<div class="modal fade" id="app-modal" tabindex="-1" aria-labelledby="app-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content" id="modal-container"></div>
+    </div>
+</div>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DiligenceScope.Core/DiligenceScope.Core.csproj" />
+    <Project Path="src/DiligenceScope.Infrastructure/DiligenceScope.Infrastructure.csproj" />
+    <Project Path="src/DiligenceScope.Web/DiligenceScope.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DiligenceScope.E2ETests/DiligenceScope.E2ETests.csproj" />
+    <Project Path="tests/DiligenceScope.IntegrationTests/DiligenceScope.IntegrationTests.csproj" />
+    <Project Path="tests/DiligenceScope.UnitTests/DiligenceScope.UnitTests.csproj" />
+  </Folder>
+</Solution>

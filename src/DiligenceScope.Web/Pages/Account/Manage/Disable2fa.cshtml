@@ -1,0 +1,14 @@
+@page
+@model Disable2faModel
+@{
+    ViewData["Title"] = "Turn off two-factor authentication";
+}
+
+<div class="alert alert-warning d-flex align-items-start" role="alert">
+    <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+    <div>Without two-factor authentication, your password alone is enough to sign in to your account.</div>
+</div>
+<form method="post">
+    <button type="submit" class="btn btn-danger">Turn off two-factor authentication</button>
+    <a asp-page="./TwoFactor" class="btn btn-link">Cancel</a>
+</form>

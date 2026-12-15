@@ -1,0 +1,32 @@
+@page
+@model EnableAuthenticatorModel
+@{
+    ViewData["Title"] = "Set up an authenticator app";
+}
+
+<ol class="ps-3">
+    <li class="mb-3">
+        Install an authenticator app on your phone, such as Microsoft Authenticator, Google Authenticator or 1Password.
+    </li>
+    <li class="mb-3">
+        Scan this QR code with the app, or enter the key below by hand.
+        <div class="my-3">
+            <img src="@Url.Page("./EnableAuthenticator", "QrCode")" class="qr-code border" width="200" height="200"
+                 alt="QR code to add DiligenceScope to your authenticator app" />
+        </div>
+        <p class="mb-1">Key:</p>
+        <p><kbd class="code-text">@Model.SharedKey</kbd></p>
+    </li>
+    <li>
+        Enter the 6-digit code the app shows.
+        <form method="post" class="mt-3 col-md-6 px-0">
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Input.Code" class="form-label"></label>
+                <input asp-for="Input.Code" class="form-control" autocomplete="one-time-code" inputmode="numeric" />
+                <span asp-validation-for="Input.Code"></span>
+            </div>
+            <button type="submit" class="btn btn-primary">Verify and turn on</button>
+        </form>
+    </li>
+</ol>

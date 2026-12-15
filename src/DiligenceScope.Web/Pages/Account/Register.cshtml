@@ -1,0 +1,41 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+}
+
+<p class="text-body-secondary">You'll be the owner of a new organization. You can invite others later.</p>
+
+<form method="post" asp-route-returnUrl="@Model.ReturnUrl">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Input.OrganizationName" class="form-label"></label>
+        <input asp-for="Input.OrganizationName" class="form-control" autocomplete="organization" autofocus />
+        <span asp-validation-for="Input.OrganizationName"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Email" class="form-label"></label>
+        <input asp-for="Input.Email" class="form-control" autocomplete="email" />
+        <span asp-validation-for="Input.Email"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Password" class="form-label"></label>
+        <input asp-for="Input.Password" class="form-control" autocomplete="new-password" aria-describedby="password-help" />
+        <span asp-validation-for="Input.Password"></span>
+        <div id="password-help" class="form-text">
+            At least 12 characters, with upper- and lower-case letters, a digit and a symbol.
+        </div>
+    </div>
+    <div class="mb-4">
+        <label asp-for="Input.ConfirmPassword" class="form-label"></label>
+        <input asp-for="Input.ConfirmPassword" class="form-control" autocomplete="new-password" />
+        <span asp-validation-for="Input.ConfirmPassword"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Create account</button>
+</form>
+
+<p class="small mt-4 mb-0">
+    Already have an account? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>.
+</p>

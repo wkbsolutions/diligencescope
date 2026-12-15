@@ -1,0 +1,33 @@
+<div class="dropdown">
+    <button class="btn btn-outline-secondary dropdown-toggle" type="button" id="user-menu-button"
+            data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-person-circle" aria-hidden="true"></i>
+        <span class="ms-1">@User.Identity?.Name</span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="user-menu-button">
+        <li>
+            <a class="dropdown-item" asp-page="/Account/Manage/Index">
+                <i class="bi bi-person-gear me-2" aria-hidden="true"></i>Account
+            </a>
+        </li>
+        <li>
+            <a class="dropdown-item" asp-page="/Account/Manage/TwoFactor">
+                <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Two-factor authentication
+            </a>
+        </li>
+        <li>
+            @* Label and icon are set by theme.js from the current theme. *@
+            <button class="dropdown-item" type="button" id="theme-toggle" aria-pressed="false">
+                <i class="bi bi-moon-stars me-2" aria-hidden="true" data-theme-icon></i><span data-theme-label>Dark theme</span>
+            </button>
+        </li>
+        <li><hr class="dropdown-divider" /></li>
+        <li>
+            <form method="post" asp-page="/Account/Logout">
+                <button type="submit" class="dropdown-item">
+                    <i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Sign out
+                </button>
+            </form>
+        </li>
+    </ul>
+</div>

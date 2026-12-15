@@ -1,0 +1,14 @@
+@page
+@model GenerateRecoveryCodesModel
+@{
+    ViewData["Title"] = "New recovery codes";
+}
+
+<p>
+    This replaces all your recovery codes: the codes you saved before stop working. Your authenticator app keeps
+    working as it is.
+</p>
+<form method="post">
+    <button type="submit" class="btn btn-primary">Generate new recovery codes</button>
+    <a asp-page="./TwoFactor" class="btn btn-link">Cancel</a>
+</form>

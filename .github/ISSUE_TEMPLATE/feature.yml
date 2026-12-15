@@ -1,0 +1,47 @@
+name: Feature
+description: A new capability or change in behavior
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repo is public. Never put client names, client systems or real customer data in an issue.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Who needs this and what problem it solves.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: The behavior wanted, from the user's point of view.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Checkable statements. Each one should become at least one test.
+      placeholder: |
+        - [ ] An Advisor in Org A can …
+        - [ ] A user in Org B cannot see or change Org A's …
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk tier (see the PR template)
+      options:
+        - Line-by-line (auth, tenant isolation, uploads, raw SQL, secrets, AI prompts)
+        - Behavior (business logic, jobs, data model)
+        - Skim (UI, markup, docs)
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes and out of scope
+      description: Constraints, open questions, and what this issue deliberately doesn't cover.

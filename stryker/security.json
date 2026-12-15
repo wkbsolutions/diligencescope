@@ -1,0 +1,17 @@
+{
+  "stryker-config": {
+    "project": "DiligenceScope.Infrastructure.csproj",
+    "test-projects": [
+      "../tests/DiligenceScope.UnitTests/DiligenceScope.UnitTests.csproj",
+      "../tests/DiligenceScope.IntegrationTests/DiligenceScope.IntegrationTests.csproj"
+    ],
+    "test-runner": "mtp",
+    "mutate": [
+      "**/Tenancy/**/*.cs",
+      "**/Persistence/AppDbContext.cs"
+    ],
+    "thresholds": { "high": 90, "low": 80, "break": 75 },
+    "reporters": [ "html", "progress", "cleartext" ],
+    "configuration": "Release"
+  }
+}

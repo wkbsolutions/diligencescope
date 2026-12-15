@@ -1,0 +1,64 @@
+@page
+@model TwoFactorModel
+@{
+    ViewData["Title"] = "Two-factor authentication";
+}
+
+@if (Model.IsEnabled)
+{
+    <p>
+        <span class="badge text-bg-success"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>On</span>
+        Signing in needs a code from your authenticator app.
+    </p>
+
+    @if (Model.RecoveryCodesLeft == 0)
+    {
+        <div class="alert alert-danger" role="alert">
+            You have no recovery codes left. <a asp-page="./GenerateRecoveryCodes" class="alert-link">Generate new ones</a>
+            before you can sign in with a recovery code.
+        </div>
+    }
+    else if (Model.RecoveryCodesLeft <= 3)
+    {
+        <div class="alert alert-warning" role="alert">
+            You have @Model.RecoveryCodesLeft recovery codes left.
+            <a asp-page="./GenerateRecoveryCodes" class="alert-link">Generate new ones</a>.
+        </div>
+    }
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a asp-page="./GenerateRecoveryCodes" class="btn btn-outline-secondary">New recovery codes</a>
+        <a asp-page="./Disable2fa" class="btn btn-outline-danger">Turn off two-factor authentication</a>
+    </div>
+
+    @if (Model.IsBrowserRemembered)
+    {
+        <form method="post" asp-page-handler="ForgetBrowser" class="mb-4">
+            <p class="mb-2">This browser skips the code at sign-in.</p>
+            <button type="submit" class="btn btn-outline-secondary">Forget this browser</button>
+        </form>
+    }
+}
+else
+{
+    <p>
+        <span class="badge text-bg-secondary"><i class="bi bi-shield me-1" aria-hidden="true"></i>Off</span>
+        Add a second step to signing in with an authenticator app.
+    </p>
+}
+
+<h3 class="h6 mt-4">Authenticator app</h3>
+<div class="d-flex flex-wrap gap-2">
+    @if (!Model.HasAuthenticator || !Model.IsEnabled)
+    {
+        <a asp-page="./EnableAuthenticator" class="btn btn-primary">Set up an authenticator app</a>
+    }
+    else
+    {
+        <a asp-page="./EnableAuthenticator" class="btn btn-outline-primary">Add the authenticator to another device</a>
+    }
+    @if (Model.HasAuthenticator)
+    {
+        <a asp-page="./ResetAuthenticator" class="btn btn-outline-danger">Reset the authenticator key</a>
+    }
+</div>

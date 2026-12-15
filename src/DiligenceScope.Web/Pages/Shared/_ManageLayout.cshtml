@@ -1,0 +1,38 @@
+@* Account settings: a side menu and the current page. *@
+@{
+    Layout = "_Layout";
+    var current = ViewContext.RouteData.Values["page"] as string;
+    string Active(params string[] pages) => pages.Contains(current) ? "active" : string.Empty;
+    string? Current(params string[] pages) => pages.Contains(current) ? "page" : null;
+}
+<h1 class="h3 mb-4">Account settings</h1>
+<div class="row g-4">
+    <nav class="col-md-4 col-lg-3" aria-label="Account settings">
+        <div class="list-group">
+            <a class="list-group-item list-group-item-action @Active("/Account/Manage/Index")"
+               aria-current="@Current("/Account/Manage/Index")" asp-page="/Account/Manage/Index">
+                <i class="bi bi-person me-2" aria-hidden="true"></i>Profile
+            </a>
+            <a class="list-group-item list-group-item-action @Active("/Account/Manage/ChangePassword")"
+               aria-current="@Current("/Account/Manage/ChangePassword")" asp-page="/Account/Manage/ChangePassword">
+                <i class="bi bi-key me-2" aria-hidden="true"></i>Password
+            </a>
+            <a class="list-group-item list-group-item-action @Active("/Account/Manage/TwoFactor", "/Account/Manage/EnableAuthenticator", "/Account/Manage/ResetAuthenticator", "/Account/Manage/Disable2fa", "/Account/Manage/GenerateRecoveryCodes", "/Account/Manage/ShowRecoveryCodes")"
+               aria-current="@Current("/Account/Manage/TwoFactor")" asp-page="/Account/Manage/TwoFactor">
+                <i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Two-factor authentication
+            </a>
+        </div>
+    </nav>
+    <div class="col-md-8 col-lg-9">
+        <div class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-4">@ViewData["Title"]</h2>
+                @RenderBody()
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @await RenderSectionAsync("Scripts", required: false)
+}

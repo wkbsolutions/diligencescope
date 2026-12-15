@@ -1,0 +1,3 @@
+@* Toasts after htmx actions: the server sends an HX-Trigger "showToast" event with { "message", "kind" } and
+   site.js builds the toast here (text only, never HTML). *@
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container" aria-live="polite" aria-atomic="true"></div>

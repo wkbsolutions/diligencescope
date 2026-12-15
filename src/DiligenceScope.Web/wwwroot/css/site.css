@@ -1,0 +1,26 @@
+/* Small additions to Bootstrap. Bootstrap classes first; colors only through --bs-* variables. */
+
+/* Visible keyboard focus on every control, in both themes. */
+:focus-visible {
+  outline: 2px solid var(--bs-primary);
+  outline-offset: 2px;
+}
+
+/* The validation summary is always rendered; hide it (and its alert styling) until it has errors. */
+.validation-summary-valid {
+  display: none;
+}
+
+/* Authenticator key and recovery codes: easy to read and copy. */
+.code-text {
+  font-family: var(--bs-font-monospace);
+  letter-spacing: 0.08em;
+  word-break: break-all;
+}
+
+/* The authenticator QR code keeps a light background in dark mode, so phone cameras can read it. */
+.qr-code {
+  background-color: var(--bs-white);
+  padding: 0.5rem;
+  border-radius: var(--bs-border-radius);
+}

@@ -1,0 +1,33 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<form method="post" asp-route-returnUrl="@Model.ReturnUrl">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="Input.Email" class="form-label"></label>
+        <input asp-for="Input.Email" class="form-control" autocomplete="username" autofocus />
+        <span asp-validation-for="Input.Email"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Input.Password" class="form-label"></label>
+        <input asp-for="Input.Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Input.Password"></span>
+    </div>
+    <div class="form-check mb-4">
+        <input asp-for="Input.RememberMe" class="form-check-input" />
+        <label asp-for="Input.RememberMe" class="form-check-label"></label>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100">Sign in</button>
+</form>
+
+<hr class="my-4" />
+<ul class="list-unstyled small mb-0">
+    <li class="mb-1"><a asp-page="./ForgotPassword">Forgot your password?</a></li>
+    <li class="mb-1"><a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a></li>
+    <li><a asp-page="./ResendEmailConfirmation">Resend the confirmation email</a></li>
+</ul>

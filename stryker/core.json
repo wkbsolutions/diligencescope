@@ -1,0 +1,15 @@
+{
+  "stryker-config": {
+    "project": "DiligenceScope.Core.csproj",
+    "test-projects": [
+      "../tests/DiligenceScope.UnitTests/DiligenceScope.UnitTests.csproj"
+    ],
+    "test-runner": "mtp",
+    "mutate": [
+      "**/*.cs"
+    ],
+    "thresholds": { "high": 80, "low": 65, "break": 60 },
+    "reporters": [ "html", "progress", "cleartext" ],
+    "configuration": "Release"
+  }
+}

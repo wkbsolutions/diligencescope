@@ -1,0 +1,8 @@
+@if (TempData.TakeAlert() is { } alert)
+{
+    <div class="alert @PageAlerts.CssClass(alert.Kind) alert-dismissible fade show d-flex align-items-start" role="alert">
+        <i class="bi @PageAlerts.Icon(alert.Kind) me-2" aria-hidden="true"></i>
+        <div>@alert.Message</div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
