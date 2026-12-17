@@ -136,10 +136,12 @@ The exception is an `InvalidOperationException` with a message naming the entity
 IDs or data. It is not caught anywhere in application code: a tenancy violation is a bug, and the request fails
 with a 500.
 
-Checking the **original** `OrgId` (not just the current one) catches the case where code attaches an entity built
-from user input — e.g. `db.Update(new Engagement { Id = guessedId, OrgId = myOrg, ... })` — since EF Core then
-compares against what's in the tracker, and the filters already prevent loading another tenant's row in the first
-place.
+Checking the **original** `OrgId` (not just the current one) catches a changed `OrgId` on a loaded entity, and an
+attached entity that still carries another tenant's `OrgId`. It does not catch an attached entity whose `OrgId` was
+also set to the current tenant; see "Residual risks". The filters already prevent loading another tenant's row in
+the first place.
+
+*Corrected 2026-12-17:* this section used to say that last case was caught.
 
 ### 5. Bootstrapping during registration
 
@@ -172,7 +174,7 @@ using it anywhere else stands out in review. SaveChanges enforcement itself has 
 |---|---|---|---|
 | T1 | Org B user lists Org A's data | Tenant filter | integration test (cross-tenant list) |
 | T2 | Org B user opens Org A's record by guessing its ID | Tenant filter applies to by-ID lookups and `Find` | integration test (guessed ID returns nothing) |
-| T3 | Org B user edits or deletes Org A's record (forged ID in a form) | Filter hides the row, so the handler gets nothing to change; attaching a forged entity fails the original-`OrgId` check | integration tests (update, delete, attach) |
+| T3 | Org B user edits or deletes Org A's record (forged ID in a form) | Filter hides the row, so the handler gets nothing to change; attaching another tenant's entity fails the original-`OrgId` check (exception: see "Residual risks") | integration tests (update, delete, attach) |
 | T4 | A form or query string supplies `OrgId` | `OrgId` is never bound; set from the context; a mismatch throws | integration test (mismatched OrgId throws) |
 | T5 | A removed member keeps using an old cookie | Per-request membership check | integration test (removed membership loses access next request) |
 | T6 | A tampered `org_id` claim | Cookie encrypted and signed by Data Protection; membership check anyway | covered by T5's check |
@@ -203,6 +205,11 @@ allowed to change mid-request) was caught by the tests above.
 
 ## Residual risks (not covered by this design)
 
+- **Attaching an entity built from user input**, e.g. `db.Update(new Engagement { Id = guessedId, OrgId = myOrg, ... })`.
+  Nothing was loaded, so EF Core takes the supplied `OrgId` as the original value and the check passes, while the
+  `UPDATE` matches on `Id` alone. No application code attaches or updates entities this way today.
+  Proposed fix: make `OrgId` a concurrency token on every `ITenantOwned` entity, so the database checks it too, with
+  tests. To be done before the first page that edits tenant-owned records.
 - **`ExecuteUpdate` / `ExecuteDelete` skip `SaveChanges`.** The filters still scope their `WHERE` clause, but they can
   set `OrgId` to another value or hard-delete a soft-deletable row. Proposed fix: add them to the red-flag pattern.
 - **Raw SQL and a second `DbContext`** bypass everything here; only review and the red-flag scan stop them.

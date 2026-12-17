@@ -11,7 +11,7 @@ documents and reports come next.
 ## What it demonstrates
 
 - **Tenant isolation in the data layer.** Every tenant-owned row carries its organization; EF Core query filters
-  scope every read, and `SaveChanges` refuses a write into another tenant. See
+  scope every read, and `SaveChanges` checks tracked writes against the current tenant. See
   [ADR 0002](docs/decisions/0002-tenant-isolation.md) for the design, what it defends against and what it doesn't.
 - **Security proven by tests that try to break it.** Cross-tenant integration tests against a real Postgres,
   plus mutation testing (Stryker.NET) with a break threshold on the security-critical code.
