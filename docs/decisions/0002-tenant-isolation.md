@@ -147,6 +147,9 @@ input, e.g. `db.Update(new Engagement { Id = guessedId, OrgId = myOrg, ... })`. 
 the supplied `OrgId` as the original value and `EnforceTenancy` passes; the database then finds no matching row and
 EF Core throws `DbUpdateConcurrencyException`. Like the other tenancy errors it is not caught: the request fails.
 No code may catch it and retry by reloading the entity, since a reload could pick up another tenant's `OrgId`.
+EF Core logs a concurrency failure only at Debug by default, so `AppDbContext.OnConfiguring` raises its
+`OptimisticConcurrencyException` event to Error: every forged write is logged at Error, with the exception's type
+and message in the log message (EF Core doesn't attach the exception object, so there is no stack trace).
 
 *Corrected 2026-12-17:* this section used to say the forged case above was caught before the concurrency token
 existed. *Updated 2026-12-18:* the concurrency token now closes it.

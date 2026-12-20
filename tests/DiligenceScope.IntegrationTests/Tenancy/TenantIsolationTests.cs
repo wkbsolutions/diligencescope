@@ -2,6 +2,8 @@ using DiligenceScope.Core.Engagements;
 using DiligenceScope.Infrastructure.Tenancy;
 using DiligenceScope.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 namespace DiligenceScope.IntegrationTests.Tenancy;
 
@@ -101,6 +103,30 @@ public sealed class TenantIsolationTests(DatabaseFixture fixture) : IClassFixtur
 
         var stored = await LoadAsOrgA();
         Assert.Equal((_orgA, "Client of A"), (stored.OrgId, stored.ClientName));
+    }
+
+    // Nothing in the app catches the exception, so the log entry is what an operator sees of the attempt.
+    [Fact]
+    public async Task AForgedWriteIsLoggedAtErrorWithItsException()
+    {
+        var forged = await LoadAsOrgA();
+        using var logs = new CapturingLoggerProvider();
+        using var loggerFactory = LoggerFactory.Create(builder => builder.SetMinimumLevel(LogLevel.Trace).AddProvider(logs));
+        DbUpdateConcurrencyException thrown;
+        await using (var db = fixture.As(_userB, _orgB, loggerFactory: loggerFactory))
+        {
+            var entry = db.Entry(forged);
+            entry.Property(e => e.OrgId).CurrentValue = _orgB;
+            entry.Property(e => e.ClientName).CurrentValue = "Changed by B";
+            entry.State = EntityState.Modified;
+            thrown = await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        // EF Core writes the exception into the message text; it doesn't pass the exception object to the logger.
+        Assert.Contains(logs.Entries, e =>
+            e.Level == LogLevel.Error
+            && e.EventId.Id == CoreEventId.OptimisticConcurrencyException.Id
+            && e.Message.Contains(thrown.Message, StringComparison.Ordinal));
     }
 
     [Fact]
