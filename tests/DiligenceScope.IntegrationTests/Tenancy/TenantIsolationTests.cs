@@ -84,6 +84,62 @@ public sealed class TenantIsolationTests(DatabaseFixture fixture) : IClassFixtur
         Assert.False((await LoadAsOrgA()).IsDeleted);
     }
 
+    // The forged tests below differ from the two above: the attached copy claims to belong to Org B already, so the
+    // change tracker sees nothing wrong. Only the OrgId check in the UPDATE or DELETE itself can stop the write.
+    [Fact]
+    public async Task OrgBCannotEditOrgAsEngagementByForgingItsOrgId()
+    {
+        var forged = await LoadAsOrgA();
+        await using (var db = fixture.As(_userB, _orgB))
+        {
+            var entry = db.Entry(forged);
+            entry.Property(e => e.OrgId).CurrentValue = _orgB;
+            entry.Property(e => e.ClientName).CurrentValue = "Changed by B";
+            entry.State = EntityState.Modified;
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        var stored = await LoadAsOrgA();
+        Assert.Equal((_orgA, "Client of A"), (stored.OrgId, stored.ClientName));
+    }
+
+    [Fact]
+    public async Task OrgBCannotDeleteOrgAsEngagementByForgingItsOrgId()
+    {
+        var forged = await LoadAsOrgA();
+        await using (var db = fixture.As(_userB, _orgB))
+        {
+            db.Entry(forged).Property(e => e.OrgId).CurrentValue = _orgB;
+            db.Engagements.Remove(forged);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        Assert.False((await LoadAsOrgA()).IsDeleted);
+    }
+
+    [Fact]
+    public async Task OrgBCannotRemoveOrgAsMembershipByForgingItsOrgId()
+    {
+        // Memberships are really deleted, not soft-deleted, so this covers the DELETE statement.
+        Core.Organizations.Membership forged;
+        await using (var db = fixture.As(_userA, _orgA))
+        {
+            forged = await db.Memberships.AsNoTracking().SingleAsync(m => m.UserId == _userA, Ct);
+        }
+
+        await using (var db = fixture.As(_userB, _orgB))
+        {
+            db.Entry(forged).Property(m => m.OrgId).CurrentValue = _orgB;
+            db.Memberships.Remove(forged);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => db.SaveChangesAsync(Ct));
+        }
+
+        await using (var db = fixture.As(_userA, _orgA))
+        {
+            Assert.True(await db.Memberships.AnyAsync(m => m.UserId == _userA && m.OrgId == _orgA, Ct));
+        }
+    }
+
     [Fact]
     public async Task OrgACannotMoveAnEngagementToOrgB()
     {

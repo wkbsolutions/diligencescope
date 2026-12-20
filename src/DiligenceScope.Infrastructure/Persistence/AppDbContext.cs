@@ -62,6 +62,11 @@ public sealed class AppDbContext(
             if (typeof(ITenantOwned).IsAssignableFrom(clrType))
             {
                 builder.Entity(clrType).HasQueryFilter(QueryFilterNames.Tenant, TenantFilterFor(clrType));
+
+                // Puts "AND OrgId = <original>" in every UPDATE and DELETE. EnforceTenancy can't catch an attached
+                // entity with another tenant's Id and this tenant's OrgId, because nothing was loaded to compare it
+                // with; the database can. No row matches, and EF Core throws DbUpdateConcurrencyException.
+                builder.Entity(clrType).Property(nameof(ITenantOwned.OrgId)).IsConcurrencyToken();
             }
 
             if (typeof(ISoftDeletable).IsAssignableFrom(clrType))

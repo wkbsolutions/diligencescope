@@ -31,6 +31,18 @@ public class AppDbContextModelTests
     }
 
     [Fact]
+    public void EveryTenantOwnedEntityChecksOrgIdWhenWriting()
+    {
+        using var db = CreateContext();
+        var tenantOwned = db.Model.GetEntityTypes()
+            .Where(t => typeof(ITenantOwned).IsAssignableFrom(t.ClrType))
+            .ToList();
+
+        Assert.NotEmpty(tenantOwned);
+        Assert.All(tenantOwned, t => Assert.True(t.FindProperty(nameof(ITenantOwned.OrgId))!.IsConcurrencyToken));
+    }
+
+    [Fact]
     public void EverySoftDeletableEntityHasTheSoftDeleteFilter()
     {
         using var db = CreateContext();

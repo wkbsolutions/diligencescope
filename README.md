@@ -70,7 +70,8 @@ dotnet test --filter "FullyQualifiedName!~E2ETests"   # unit + integration
 pwsh tests/DiligenceScope.E2ETests/bin/Debug/net10.0/playwright.ps1 install   # once, after a build
 dotnet test tests/DiligenceScope.E2ETests             # browser tests
 dotnet format --verify-no-changes
-dotnet stryker --config-file stryker/security.json    # mutation testing (or stryker/core.json)
+cd stryker; dotnet stryker --config-file security.json; cd ..   # mutation testing (or core.json); run from
+                                                                # stryker/, as CI does
 ```
 
 ## Licence

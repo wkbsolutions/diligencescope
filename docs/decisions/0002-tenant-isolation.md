@@ -137,11 +137,19 @@ IDs or data. It is not caught anywhere in application code: a tenancy violation 
 with a 500.
 
 Checking the **original** `OrgId` (not just the current one) catches a changed `OrgId` on a loaded entity, and an
-attached entity that still carries another tenant's `OrgId`. It does not catch an attached entity whose `OrgId` was
-also set to the current tenant; see "Residual risks". The filters already prevent loading another tenant's row in
-the first place.
+attached entity that still carries another tenant's `OrgId`. The filters already prevent loading another tenant's
+row in the first place.
 
-*Corrected 2026-12-17:* this section used to say that last case was caught.
+The database checks `OrgId` too. `OrgId` is a **concurrency token** on every `ITenantOwned` entity, set by the same
+convention as the Tenant filter, so EF Core adds `AND "OrgId" = <original>` to every `UPDATE` and `DELETE` that
+`SaveChanges` generates. That covers the one case the check above can't see: an attached entity built from user
+input, e.g. `db.Update(new Engagement { Id = guessedId, OrgId = myOrg, ... })`. Nothing was loaded, so EF Core takes
+the supplied `OrgId` as the original value and `EnforceTenancy` passes; the database then finds no matching row and
+EF Core throws `DbUpdateConcurrencyException`. Like the other tenancy errors it is not caught: the request fails.
+No code may catch it and retry by reloading the entity, since a reload could pick up another tenant's `OrgId`.
+
+*Corrected 2026-12-17:* this section used to say the forged case above was caught before the concurrency token
+existed. *Updated 2026-12-18:* the concurrency token now closes it.
 
 ### 5. Bootstrapping during registration
 
@@ -174,7 +182,7 @@ using it anywhere else stands out in review. SaveChanges enforcement itself has 
 |---|---|---|---|
 | T1 | Org B user lists Org A's data | Tenant filter | integration test (cross-tenant list) |
 | T2 | Org B user opens Org A's record by guessing its ID | Tenant filter applies to by-ID lookups and `Find` | integration test (guessed ID returns nothing) |
-| T3 | Org B user edits or deletes Org A's record (forged ID in a form) | Filter hides the row, so the handler gets nothing to change; attaching another tenant's entity fails the original-`OrgId` check (exception: see "Residual risks") | integration tests (update, delete, attach) |
+| T3 | Org B user edits or deletes Org A's record (forged ID in a form) | Filter hides the row, so the handler gets nothing to change; attaching another tenant's entity fails the original-`OrgId` check; forging its `OrgId` too fails the `OrgId` concurrency token | integration tests (update, delete, attach, forged `OrgId`) + model test |
 | T4 | A form or query string supplies `OrgId` | `OrgId` is never bound; set from the context; a mismatch throws | integration test (mismatched OrgId throws) |
 | T5 | A removed member keeps using an old cookie | Per-request membership check | integration test (removed membership loses access next request) |
 | T6 | A tampered `org_id` claim | Cookie encrypted and signed by Data Protection; membership check anyway | covered by T5's check |
@@ -190,7 +198,7 @@ using it anywhere else stands out in review. SaveChanges enforcement itself has 
 | # | Tests (`tests/DiligenceScope.IntegrationTests` unless noted) |
 |---|---|
 | T1, T2 | `TenantIsolationTests.OrgBCannotListOrgAsEngagements`, `OrgBCannotReadOrgAsEngagementByItsId` |
-| T3 | `TenantIsolationTests.OrgBCannotEditOrgAsEngagement`, `OrgBCannotDeleteOrgAsEngagement` |
+| T3 | `TenantIsolationTests.OrgBCannotEditOrgAsEngagement`, `OrgBCannotDeleteOrgAsEngagement`, `OrgBCannotEditOrgAsEngagementByForgingItsOrgId`, `OrgBCannotDeleteOrgAsEngagementByForgingItsOrgId`, `OrgBCannotRemoveOrgAsMembershipByForgingItsOrgId`; `UnitTests/Infrastructure/AppDbContextModelTests.EveryTenantOwnedEntityChecksOrgIdWhenWriting` |
 | T4 | `TenantIsolationTests.AddingAnEntityWithAnotherOrgIdThrows`, `OrgACannotMoveAnEngagementToOrgB`, `TheSynchronousSaveIsCheckedToo`; `NewEntitiesGetTheTenantsOrgId` |
 | T5, T6 | `TenantResolutionTests.ARemovedMemberIsSignedOutAtTheNextRequest` (also on an anonymous page), `ACookieWithoutAnOrganizationIsRefused`; `OrganizationClaimTests.AMemberRemovedFromAnOrganizationWithOtherMembersLosesAccessAtOnce` |
 | T7 | `UnitTests/Infrastructure/AppDbContextModelTests` (every tenant-owned entity has the filter; migrations match the model) |
@@ -205,11 +213,6 @@ allowed to change mid-request) was caught by the tests above.
 
 ## Residual risks (not covered by this design)
 
-- **Attaching an entity built from user input**, e.g. `db.Update(new Engagement { Id = guessedId, OrgId = myOrg, ... })`.
-  Nothing was loaded, so EF Core takes the supplied `OrgId` as the original value and the check passes, while the
-  `UPDATE` matches on `Id` alone. No application code attaches or updates entities this way today.
-  Proposed fix: make `OrgId` a concurrency token on every `ITenantOwned` entity, so the database checks it too, with
-  tests. To be done before the first page that edits tenant-owned records.
 - **`ExecuteUpdate` / `ExecuteDelete` skip `SaveChanges`.** The filters still scope their `WHERE` clause, but they can
   set `OrgId` to another value or hard-delete a soft-deletable row. Proposed fix: add them to the red-flag pattern.
 - **Raw SQL and a second `DbContext`** bypass everything here; only review and the red-flag scan stop them.
