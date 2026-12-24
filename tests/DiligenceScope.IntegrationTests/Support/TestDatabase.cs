@@ -1,6 +1,7 @@
 using DiligenceScope.Infrastructure.Persistence;
 using DiligenceScope.Infrastructure.Tenancy;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace DiligenceScope.IntegrationTests.Support;
@@ -41,12 +42,18 @@ public sealed class TestDatabase : IAsyncDisposable
         return database;
     }
 
-    /// <summary>A context for direct data tests, with the given tenant context.</summary>
-    public AppDbContext NewContext(TenantContext tenant, TimeProvider? timeProvider = null) =>
-        new(
-            new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(ConnectionString).Options,
-            tenant,
-            timeProvider ?? TimeProvider.System);
+    /// <summary>A context for direct data tests, with the given tenant context, logging to
+    /// <paramref name="loggerFactory"/> when one is given.</summary>
+    public AppDbContext NewContext(TenantContext tenant, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(ConnectionString);
+        if (loggerFactory is not null)
+        {
+            options.UseLoggerFactory(loggerFactory);
+        }
+
+        return new AppDbContext(options.Options, tenant, timeProvider ?? TimeProvider.System);
+    }
 
     public async ValueTask DisposeAsync()
     {

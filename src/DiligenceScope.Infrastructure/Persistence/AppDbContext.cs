@@ -9,7 +9,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.Extensions.Logging;
 
 namespace DiligenceScope.Infrastructure.Persistence;
 
@@ -50,6 +52,14 @@ public sealed class AppDbContext(
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
+    /// <summary>
+    /// EF Core logs a concurrency failure only at Debug. With <c>OrgId</c> as a concurrency token, that failure means a
+    /// forged or vanished tenant-owned row, so it is raised to Error with its exception (ADR 0002 section 4). Set here,
+    /// not in the DI registration, so every context gets it, whatever built its options.
+    /// </summary>
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.ConfigureWarnings(w => w.Log((CoreEventId.OptimisticConcurrencyException, LogLevel.Error)));
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -62,6 +72,11 @@ public sealed class AppDbContext(
             if (typeof(ITenantOwned).IsAssignableFrom(clrType))
             {
                 builder.Entity(clrType).HasQueryFilter(QueryFilterNames.Tenant, TenantFilterFor(clrType));
+
+                // Puts "AND OrgId = <original>" in every UPDATE and DELETE. EnforceTenancy can't catch an attached
+                // entity with another tenant's Id and this tenant's OrgId, because nothing was loaded to compare it
+                // with; the database can. No row matches, and EF Core throws DbUpdateConcurrencyException.
+                builder.Entity(clrType).Property(nameof(ITenantOwned.OrgId)).IsConcurrencyToken();
             }
 
             if (typeof(ISoftDeletable).IsAssignableFrom(clrType))
