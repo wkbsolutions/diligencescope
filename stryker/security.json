@@ -8,7 +8,8 @@
     "test-runner": "mtp",
     "mutate": [
       "**/Tenancy/**/*.cs",
-      "**/Persistence/AppDbContext.cs"
+      "**/Persistence/AppDbContext.cs",
+      "**/Auditing/**/*.cs"
     ],
     "thresholds": { "high": 90, "low": 80, "break": 75 },
     "reporters": [ "html", "progress", "cleartext" ],

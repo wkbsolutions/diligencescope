@@ -18,6 +18,7 @@
   <ItemGroup>
     <Compile Include="..\DiligenceScope.IntegrationTests\Support\PostgresContainer.cs" Link="Support\PostgresContainer.cs" />
     <Compile Include="..\DiligenceScope.IntegrationTests\Support\TestDatabase.cs" Link="Support\TestDatabase.cs" />
+    <Compile Include="..\DiligenceScope.IntegrationTests\Support\TestRequestInfo.cs" Link="Support\TestRequestInfo.cs" />
     <Compile Include="..\DiligenceScope.IntegrationTests\Support\TestClock.cs" Link="Support\TestClock.cs" />
     <Compile Include="..\DiligenceScope.IntegrationTests\Support\CapturingEmailSender.cs" Link="Support\CapturingEmailSender.cs" />
     <Compile Include="..\DiligenceScope.IntegrationTests\Support\AppFactory.cs" Link="Support\AppFactory.cs" />

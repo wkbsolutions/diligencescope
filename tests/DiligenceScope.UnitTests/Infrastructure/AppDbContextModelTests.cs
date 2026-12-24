@@ -1,3 +1,4 @@
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Core.Common;
 using DiligenceScope.Core.Engagements;
 using DiligenceScope.Core.Organizations;
@@ -15,7 +16,13 @@ public class AppDbContextModelTests
     private static AppDbContext CreateContext() => new(
         new DbContextOptionsBuilder<AppDbContext>().UseNpgsql("Host=model-only.invalid").Options,
         new TenantContext(),
-        TimeProvider.System);
+        TimeProvider.System,
+        new NoRequest());
+
+    private sealed class NoRequest : IRequestInfo
+    {
+        public string? IpAddress => null;
+    }
 
     [Fact]
     public void EveryTenantOwnedEntityHasTheTenantFilter()
@@ -52,6 +59,46 @@ public class AppDbContextModelTests
 
         Assert.Contains(softDeletable, t => t.ClrType == typeof(Engagement));
         Assert.All(softDeletable, t => Assert.NotNull(t.FindDeclaredQueryFilter(QueryFilterNames.SoftDelete)));
+    }
+
+    [Fact]
+    public void EveryAppTableIsFilteredByTenantOrByUser()
+    {
+        // Identity's own tables are the only unfiltered ones: every entity of ours must say who may read it.
+        using var db = CreateContext();
+        var ours = db.Model.GetEntityTypes()
+            .Where(t => t.ClrType.Namespace!.StartsWith("DiligenceScope.Core", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Contains(ours, t => t.ClrType == typeof(AuditEvent));
+        Assert.Contains(ours, t => t.ClrType == typeof(AccountSecurityEvent));
+        Assert.All(ours, t => Assert.True(
+            t.FindDeclaredQueryFilter(QueryFilterNames.Tenant) is not null
+                || t.FindDeclaredQueryFilter(QueryFilterNames.User) is not null,
+            $"{t.ClrType.Name} has no tenant or user filter."));
+    }
+
+    [Fact]
+    public void AuditEventsAreTenantOwnedAndAccountEventsAreFilteredByUser()
+    {
+        using var db = CreateContext();
+
+        Assert.NotNull(db.Model.FindEntityType(typeof(AuditEvent))!.FindDeclaredQueryFilter(QueryFilterNames.Tenant));
+        var account = db.Model.FindEntityType(typeof(AccountSecurityEvent))!;
+        Assert.NotNull(account.FindDeclaredQueryFilter(QueryFilterNames.User));
+        Assert.Null(account.FindDeclaredQueryFilter(QueryFilterNames.Tenant));
+    }
+
+    [Fact]
+    public void EverySoftDeletableEntityHasADeleteAuditAction()
+    {
+        using var db = CreateContext();
+        var softDeletable = db.Model.GetEntityTypes()
+            .Where(t => typeof(ISoftDeletable).IsAssignableFrom(t.ClrType))
+            .ToList();
+
+        Assert.NotEmpty(softDeletable);
+        Assert.All(softDeletable, t => Assert.Contains(AuditActions.SoftDeleteActionFor(t.ClrType), AuditActions.Organization));
     }
 
     [Fact]

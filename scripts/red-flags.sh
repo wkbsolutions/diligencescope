@@ -11,7 +11,8 @@ BASE="${1:-origin/main}"
 # Patterns that commonly indicate a weakened safeguard or a known AI-code failure mode.
 # In .cshtml files, inline JavaScript is also flagged: <script> without src (JSON data blocks allowed),
 # on*= handler attributes and hx-on attributes.
-export RED_FLAG_PATTERN='IgnoreQueryFilters|AllowAnonymous|IgnoreAntiforgeryToken|FromSqlRaw|ExecuteSqlRaw|SqlQueryRaw|#pragma warning disable|SuppressMessage|DisableRequestSizeLimit|Html\.Raw|\.Result([^A-Za-z0-9_]|$)|\.Wait\(\)|Skip *=|catch *\( *Exception[^)]*\) *\{ *\}|TrustServerCertificate *= *true|ServerCertificateCustomValidationCallback|DangerousAcceptAnyServerCertificateValidator'
+# ExecuteUpdate / ExecuteDelete write straight to the database, past SaveChanges and its tenancy and append-only checks.
+export RED_FLAG_PATTERN='IgnoreQueryFilters|ExecuteUpdate|ExecuteDelete|AllowAnonymous|IgnoreAntiforgeryToken|FromSqlRaw|ExecuteSqlRaw|SqlQueryRaw|#pragma warning disable|SuppressMessage|DisableRequestSizeLimit|Html\.Raw|\.Result([^A-Za-z0-9_]|$)|\.Wait\(\)|Skip *=|catch *\( *Exception[^)]*\) *\{ *\}|TrustServerCertificate *= *true|ServerCertificateCustomValidationCallback|DangerousAcceptAnyServerCertificateValidator'
 
 if ! git rev-parse --verify --quiet "$BASE" >/dev/null; then
   echo "red-flags: base ref '$BASE' not found (fetch it or pass another ref)" >&2

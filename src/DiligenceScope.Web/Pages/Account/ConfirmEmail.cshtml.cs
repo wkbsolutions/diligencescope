@@ -1,3 +1,4 @@
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Web.Auth;
 using Microsoft.AspNetCore.Identity;
@@ -6,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace DiligenceScope.Web.Pages.Account;
 
 /// <summary>The link from the confirmation email. Confirms the address; doesn't sign the user in.</summary>
-public sealed class ConfirmEmailModel(UserManager<ApplicationUser> users) : PageModel
+public sealed class ConfirmEmailModel(UserManager<ApplicationUser> users, IAccountAuditor auditor) : PageModel
 {
     public bool Confirmed { get; private set; }
 
@@ -18,6 +19,17 @@ public sealed class ConfirmEmailModel(UserManager<ApplicationUser> users) : Page
             return;
         }
 
-        Confirmed = (await users.ConfirmEmailAsync(user, token)).Succeeded;
+        Confirmed = await auditor.RunAsync(
+            async events =>
+            {
+                var confirmed = (await users.ConfirmEmailAsync(user, token)).Succeeded;
+                if (confirmed)
+                {
+                    await events.RecordAsync(user.Id, AuditActions.EmailConfirmed);
+                }
+
+                return confirmed;
+            },
+            HttpContext.RequestAborted);
     }
 }

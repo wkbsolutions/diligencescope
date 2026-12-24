@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
+using DiligenceScope.Web.Auditing;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -7,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace DiligenceScope.Web.Pages.Account;
 
 [SignedOutOnly]
-public sealed class LoginWith2faModel(SignInManager<ApplicationUser> signInManager) : PageModel
+public sealed class LoginWith2faModel(SignInManager<ApplicationUser> signInManager, AuditedSignIn audited) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -38,7 +40,7 @@ public sealed class LoginWith2faModel(SignInManager<ApplicationUser> signInManag
             return Page();
         }
 
-        if (await signInManager.GetTwoFactorAuthenticationUserAsync() is null)
+        if (await signInManager.GetTwoFactorAuthenticationUserAsync() is not { } user)
         {
             return RedirectToPage("./Login", new { returnUrl });
         }
@@ -46,8 +48,20 @@ public sealed class LoginWith2faModel(SignInManager<ApplicationUser> signInManag
         var code = Input.TwoFactorCode.Replace(" ", string.Empty, StringComparison.Ordinal)
             .Replace("-", string.Empty, StringComparison.Ordinal);
 
-        // Failed codes count towards lockout.
-        var result = await signInManager.TwoFactorAuthenticatorSignInAsync(code, rememberMe, Input.RememberBrowser);
+        var result = await audited.RunAsync(
+            async events =>
+            {
+                // Failed codes count towards lockout.
+                var r = await signInManager.TwoFactorAuthenticatorSignInAsync(code, rememberMe, Input.RememberBrowser);
+                await events.RecordAsync(user.Id, r switch
+                {
+                    { Succeeded: true } => AuditActions.TwoFactorSignInSucceeded,
+                    { IsLockedOut: true } => AuditActions.SignInLockedOut,
+                    _ => AuditActions.TwoFactorSignInFailed,
+                });
+                return r;
+            },
+            HttpContext.RequestAborted);
 
         if (result.Succeeded)
         {

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Web.Auth;
 using Microsoft.AspNetCore.Identity;
@@ -12,7 +13,7 @@ namespace DiligenceScope.Web.Pages.Account;
 /// doesn't reveal which addresses have accounts. Identity checks the token before the new password, so password
 /// rules are only shown to someone holding a valid link.
 /// </summary>
-public sealed class ResetPasswordModel(UserManager<ApplicationUser> users) : PageModel
+public sealed class ResetPasswordModel(UserManager<ApplicationUser> users, IAccountAuditor auditor) : PageModel
 {
     private const string InvalidLinkMessage =
         "This reset link isn't valid for that email address, or it has expired. Ask for a new link.";
@@ -44,7 +45,18 @@ public sealed class ResetPasswordModel(UserManager<ApplicationUser> users) : Pag
             return Page();
         }
 
-        var result = await users.ResetPasswordAsync(user, token, Input.Password);
+        var result = await auditor.RunAsync(
+            async events =>
+            {
+                var r = await users.ResetPasswordAsync(user, token, Input.Password);
+                if (r.Succeeded)
+                {
+                    await events.RecordAsync(user.Id, AuditActions.PasswordReset);
+                }
+
+                return r;
+            },
+            HttpContext.RequestAborted);
         if (result.Succeeded)
         {
             return RedirectToPage("./ResetPasswordConfirmation");

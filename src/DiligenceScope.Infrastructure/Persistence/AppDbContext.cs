@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Core.Common;
 using DiligenceScope.Core.Engagements;
 using DiligenceScope.Core.Organizations;
@@ -18,12 +19,15 @@ namespace DiligenceScope.Infrastructure.Persistence;
 /// <summary>
 /// The application's database context. All tenant isolation for data access lives here (ADR 0002):
 /// query filters scope every read to the current tenant, and <see cref="EnforceTenancy"/> checks every write.
+/// Audit rows are append-only (<see cref="EnforceAppendOnly"/>), and every soft delete saves its
+/// <see cref="AuditEvent"/> in the same <c>SaveChanges</c>.
 /// Scoped per request and never pooled, because it holds the request's tenant context.
 /// </summary>
 public sealed class AppDbContext(
     DbContextOptions<AppDbContext> options,
     ITenantContext tenant,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IRequestInfo requestInfo)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Organization> Organizations => Set<Organization>();
@@ -31,6 +35,10 @@ public sealed class AppDbContext(
     public DbSet<Membership> Memberships => Set<Membership>();
 
     public DbSet<Engagement> Engagements => Set<Engagement>();
+
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+
+    public DbSet<AccountSecurityEvent> AccountSecurityEvents => Set<AccountSecurityEvent>();
 
     // Read by the query filters each time a query runs: EF Core turns them into parameters, so one cached model
     // serves every tenant. Null means "no tenant", which matches no rows (fail closed).
@@ -40,6 +48,7 @@ public sealed class AppDbContext(
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        EnforceAppendOnly();
         EnforceTenancy();
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
@@ -48,6 +57,7 @@ public sealed class AppDbContext(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default)
     {
+        EnforceAppendOnly();
         EnforceTenancy();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
@@ -95,6 +105,12 @@ public sealed class AppDbContext(
         builder.Entity<Organization>().HasQueryFilter(
             QueryFilterNames.Tenant,
             o => o.Id == CurrentOrgId || Memberships.Any(m => m.OrgId == o.Id && m.UserId == CurrentUserId));
+
+        // Account events belong to a person, not a tenant: only the signed-in user's own are visible. With no user
+        // (the sign-in pages), none are.
+        builder.Entity<AccountSecurityEvent>().HasQueryFilter(
+            QueryFilterNames.User,
+            e => e.UserId == CurrentUserId);
     }
 
     private LambdaExpression TenantFilterFor(Type clrType)
@@ -118,6 +134,23 @@ public sealed class AppDbContext(
             Expression.Convert(parameter, filter.Parameters[0].Type),
             filter.Body);
         return Expression.Lambda(body, parameter);
+    }
+
+    /// <summary>
+    /// Refuses to save a change to, or a delete of, an audit row. Runs before <see cref="EnforceTenancy"/>, which
+    /// would otherwise let a same-tenant delete through. EF Core's bulk update and delete methods bypass
+    /// <c>SaveChanges</c>; the red-flag scan flags them for review.
+    /// </summary>
+    private void EnforceAppendOnly()
+    {
+        var changed = ChangeTracker.Entries<IAppendOnly>()
+            .FirstOrDefault(e => e.State is EntityState.Modified or EntityState.Deleted);
+
+        if (changed is not null)
+        {
+            throw new InvalidOperationException(
+                $"{changed.Metadata.ClrType.Name} rows are append-only: they can't be {changed.State.ToString().ToLowerInvariant()}.");
+        }
     }
 
     /// <summary>
@@ -160,7 +193,7 @@ public sealed class AppDbContext(
 
         foreach (var entry in tenantEntries.Where(e => e.State == EntityState.Deleted && e.Entity is ISoftDeletable))
         {
-            ConvertToSoftDelete(entry);
+            ConvertToSoftDelete(entry, orgId);
         }
     }
 
@@ -206,15 +239,36 @@ public sealed class AppDbContext(
         }
     }
 
-    private void ConvertToSoftDelete(EntityEntry entry)
+    /// <summary>
+    /// Turns the delete into an update and adds its <see cref="AuditEvent"/> to the same save, so both are written in
+    /// one transaction or neither is. If the row turns out not to be this tenant's (the OrgId concurrency check in
+    /// the UPDATE matches nothing), the whole save rolls back, the audit row with it.
+    /// </summary>
+    private void ConvertToSoftDelete(EntityEntry entry, Guid orgId)
     {
         var userId = tenant.UserId
             ?? throw Violation(entry, "a soft delete needs the signed-in user");
+        var now = timeProvider.GetUtcNow();
 
         entry.State = EntityState.Modified;
         entry.Property(nameof(ISoftDeletable.IsDeleted)).CurrentValue = true;
-        entry.Property(nameof(ISoftDeletable.DeletedAtUtc)).CurrentValue = timeProvider.GetUtcNow();
+        entry.Property(nameof(ISoftDeletable.DeletedAtUtc)).CurrentValue = now;
         entry.Property(nameof(ISoftDeletable.DeletedByUserId)).CurrentValue = userId;
+
+        var entityType = entry.Metadata.ClrType;
+        var key = entry.Metadata.FindPrimaryKey()!.Properties.Single();
+        var entityId = (Guid)entry.Property(key.Name).CurrentValue!;
+        var audit = new AuditEvent(
+            userId,
+            AuditActions.SoftDeleteActionFor(entityType),
+            entityType.Name,
+            entityId,
+            now,
+            requestInfo.IpAddress);
+
+        // Added after the tenancy checks ran, so its OrgId is set here, from the tenant, as the checks would.
+        Entry(audit).Property(nameof(AuditEvent.OrgId)).CurrentValue = orgId;
+        Entry(audit).State = EntityState.Added;
     }
 
     private static TenantIsolationException Violation(EntityEntry entry, string reason) =>

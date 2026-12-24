@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Web.Ui;
 using Microsoft.AspNetCore.Identity;
@@ -9,7 +10,8 @@ namespace DiligenceScope.Web.Pages.Account.Manage;
 
 public sealed class ChangePasswordModel(
     UserManager<ApplicationUser> users,
-    SignInManager<ApplicationUser> signInManager) : PageModel
+    SignInManager<ApplicationUser> signInManager,
+    IAccountAuditor auditor) : PageModel
 {
     [BindProperty]
     public InputModel Input { get; set; } = new();
@@ -26,7 +28,18 @@ public sealed class ChangePasswordModel(
             return Challenge();
         }
 
-        var result = await users.ChangePasswordAsync(user, Input.OldPassword, Input.NewPassword);
+        var result = await auditor.RunAsync(
+            async events =>
+            {
+                var r = await users.ChangePasswordAsync(user, Input.OldPassword, Input.NewPassword);
+                if (r.Succeeded)
+                {
+                    await events.RecordAsync(user.Id, AuditActions.PasswordChanged);
+                }
+
+                return r;
+            },
+            HttpContext.RequestAborted);
         if (!result.Succeeded)
         {
             foreach (var error in result.Errors)

@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text;
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Web.Ui;
 using Microsoft.AspNetCore.Identity;
@@ -17,7 +18,8 @@ namespace DiligenceScope.Web.Pages.Account.Manage;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class EnableAuthenticatorModel(
     UserManager<ApplicationUser> users,
-    SignInManager<ApplicationUser> signInManager) : PageModel
+    SignInManager<ApplicationUser> signInManager,
+    IAccountAuditor auditor) : PageModel
 {
     private const string Issuer = "DiligenceScope";
 
@@ -76,13 +78,28 @@ public sealed class EnableAuthenticatorModel(
             return Page();
         }
 
-        await users.SetTwoFactorEnabledAsync(user, true);
+        // Turning two-factor on, and the first recovery codes, commit together with their events.
+        var codes = await auditor.RunAsync<string[]?>(
+            async events =>
+            {
+                await users.SetTwoFactorEnabledAsync(user, true);
+                await events.RecordAsync(user.Id, AuditActions.TwoFactorEnabled);
+
+                if (await users.CountRecoveryCodesAsync(user) != 0)
+                {
+                    return null;
+                }
+
+                var generated = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, ShowRecoveryCodesModel.CodeCount);
+                await events.RecordAsync(user.Id, AuditActions.RecoveryCodesGenerated);
+                return generated?.ToArray() ?? [];
+            },
+            HttpContext.RequestAborted);
         await signInManager.RefreshSignInAsync(user); // the security stamp changed
 
-        if (await users.CountRecoveryCodesAsync(user) == 0)
+        if (codes is not null)
         {
-            var codes = await users.GenerateNewTwoFactorRecoveryCodesAsync(user, ShowRecoveryCodesModel.CodeCount);
-            TempData[ShowRecoveryCodesModel.TempDataKey] = codes?.ToArray() ?? [];
+            TempData[ShowRecoveryCodesModel.TempDataKey] = codes;
             return RedirectToPage("./ShowRecoveryCodes");
         }
 

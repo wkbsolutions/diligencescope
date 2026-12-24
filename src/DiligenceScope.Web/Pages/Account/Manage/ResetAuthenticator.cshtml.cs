@@ -1,3 +1,4 @@
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Web.Ui;
 using Microsoft.AspNetCore.Identity;
@@ -13,7 +14,8 @@ namespace DiligenceScope.Web.Pages.Account.Manage;
 /// </summary>
 public sealed class ResetAuthenticatorModel(
     UserManager<ApplicationUser> users,
-    SignInManager<ApplicationUser> signInManager) : PageModel
+    SignInManager<ApplicationUser> signInManager,
+    IAccountAuditor auditor) : PageModel
 {
     public async Task<IActionResult> OnPostAsync()
     {
@@ -22,8 +24,15 @@ public sealed class ResetAuthenticatorModel(
             return Challenge();
         }
 
-        await users.SetTwoFactorEnabledAsync(user, false);
-        await users.ResetAuthenticatorKeyAsync(user);
+        await auditor.RunAsync(
+            async events =>
+            {
+                await users.SetTwoFactorEnabledAsync(user, false);
+                await users.ResetAuthenticatorKeyAsync(user);
+                await events.RecordAsync(user.Id, AuditActions.TwoFactorReset);
+                return true;
+            },
+            HttpContext.RequestAborted);
         await signInManager.ForgetTwoFactorClientAsync();
         await signInManager.RefreshSignInAsync(user);
         TempData.SetAlert(AlertKind.Warning, "Your authenticator key was reset. Set up your app again with the new key.");
