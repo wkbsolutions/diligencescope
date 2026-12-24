@@ -2,6 +2,7 @@ using DiligenceScope.Core.Organizations;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Infrastructure.Persistence;
 using DiligenceScope.Infrastructure.Tenancy;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 
 namespace DiligenceScope.IntegrationTests.Support;
@@ -19,12 +20,25 @@ public sealed class DatabaseFixture(PostgresContainer postgres) : IAsyncLifetime
     public AppDbContext NoTenant() => Database.NewContext(new TenantContext());
 
     /// <summary>A context for a signed-in member of <paramref name="orgId"/>, as the middleware would set it.</summary>
-    public AppDbContext As(Guid userId, Guid orgId, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
+    public AppDbContext As(
+        Guid userId,
+        Guid orgId,
+        TimeProvider? timeProvider = null,
+        ILoggerFactory? loggerFactory = null,
+        params IInterceptor[] interceptors)
     {
         var tenant = new TenantContext();
         tenant.SetUser(userId);
         tenant.SetOrganization(orgId);
-        return Database.NewContext(tenant, timeProvider, loggerFactory);
+        return Database.NewContext(tenant, timeProvider, loggerFactory, interceptors);
+    }
+
+    /// <summary>A context for a signed-in user with no organization (as on the account pages).</summary>
+    public AppDbContext AsUser(Guid userId)
+    {
+        var tenant = new TenantContext();
+        tenant.SetUser(userId);
+        return Database.NewContext(tenant);
     }
 
     public async Task<Guid> CreateUserAsync()

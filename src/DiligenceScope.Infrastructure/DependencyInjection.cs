@@ -1,5 +1,7 @@
+using DiligenceScope.Core.Auditing;
 using DiligenceScope.Core.Email;
 using DiligenceScope.Core.Tenancy;
+using DiligenceScope.Infrastructure.Auditing;
 using DiligenceScope.Infrastructure.Email;
 using DiligenceScope.Infrastructure.Identity;
 using DiligenceScope.Infrastructure.Persistence;
@@ -19,8 +21,8 @@ public static class DependencyInjection
     public const string ConnectionStringName = "DiligenceScope";
 
     /// <summary>
-    /// Registers persistence and tenancy. Identity itself (options, cookies, stores) is registered by the Web
-    /// project's auth setup.
+    /// Registers persistence, tenancy and auditing. Identity itself (options, cookies, stores) is registered by the
+    /// Web project's auth setup, and so is <see cref="IRequestInfo"/>, which needs the HTTP request.
     /// </summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
@@ -41,6 +43,8 @@ public static class DependencyInjection
                     $"Connection string '{ConnectionStringName}' is not configured (user-secrets in Development, environment variable elsewhere).");
             options.UseNpgsql(connectionString);
         });
+
+        services.AddScoped<IAccountAuditor, AccountAuditor>();
 
         services.AddScoped(sp => new OrganizationOnboarding(
             sp.GetRequiredService<AppDbContext>(),

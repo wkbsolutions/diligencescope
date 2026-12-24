@@ -4,6 +4,7 @@ using DiligenceScope.IntegrationTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace DiligenceScope.IntegrationTests.Tenancy;
 
@@ -141,6 +142,14 @@ public sealed class TenantIsolationTests(DatabaseFixture fixture) : IClassFixtur
         }
 
         Assert.False((await LoadAsOrgA()).IsDeleted);
+
+        // The delete's AuditEvent (which would claim Org B deleted it) rolled back with it. Counted outside EF Core
+        // and its filters, so neither organization's view can hide a row.
+        await using var connection = new NpgsqlConnection(fixture.Database.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM \"AuditEvents\" WHERE \"EntityId\" = @id", connection);
+        count.Parameters.AddWithValue("id", _engagementA);
+        Assert.Equal(0L, await count.ExecuteScalarAsync(Ct));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using DiligenceScope.Infrastructure;
 using DiligenceScope.Infrastructure.Tenancy;
 using DiligenceScope.Web;
+using DiligenceScope.Web.Auditing;
 using DiligenceScope.Web.Auth;
 using DiligenceScope.Web.Security;
 
@@ -17,6 +18,7 @@ builder.Host.UseDefaultServiceProvider((context, options) =>
 builder.Services.AddInfrastructure();
 builder.Services.AddEmail(builder.Environment);
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddRequestAuditing();
 builder.Services.AddAppIdentity();
 builder.Services.AddAppDataProtection(builder.Configuration, builder.Environment);
 builder.Services.AddAccountRateLimiting(builder.Configuration);
